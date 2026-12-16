@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:math';
 
-import 'package:audio_service/audio_service.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:musify/services/account_service.dart';
@@ -14,7 +13,7 @@ class ListenTogetherService {
   static final ListenTogetherService instance = ListenTogetherService._();
 
   final ValueNotifier<String?> roomCode = ValueNotifier<String?>(null);
-  final ValueNotifier<Map<String, dynamic>? room = ValueNotifier(null);
+  final ValueNotifier<Map<String, dynamic>?> room = ValueNotifier(null);
   final ValueNotifier<List<Map<String, dynamic>>> members =
       ValueNotifier(<Map<String, dynamic>>[]);
   final ValueNotifier<String?> error = ValueNotifier<String?>(null);

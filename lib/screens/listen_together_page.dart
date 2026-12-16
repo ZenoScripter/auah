@@ -4,7 +4,6 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:musify/main.dart';
 import 'package:musify/services/account_service.dart';
 import 'package:musify/services/listen_together_service.dart';
 import 'package:musify/utilities/flutter_toast.dart';

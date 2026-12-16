@@ -297,17 +297,6 @@ class _LyricsViewState extends State<_LyricsView> {
     );
   }
 
-  Widget _buildLyrics(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final textColor = widget.textColor ?? colorScheme.onSecondaryContainer;
-    return Stack(
-      children: [
-        Positioned.fill(child: _buildLyrics(context)),
-        Positioned(top: 8, left: 8, child: _sourcePill(textColor)),
-      ],
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
@@ -336,72 +325,79 @@ class _LyricsViewState extends State<_LyricsView> {
       ),
     );
 
-    return AsyncLoader<Lyrics?>(
-      future: _lyricsFuture,
-      emptyWidget: unavailable(),
-      errorBuilder: (ctx, error, stack) => unavailable(),
-      builder: (context, lyrics) {
-        if (lyrics == null || lyrics.isEmpty) return unavailable();
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: AsyncLoader<Lyrics?>(
+            future: _lyricsFuture,
+            emptyWidget: unavailable(),
+            errorBuilder: (ctx, error, stack) => unavailable(),
+            builder: (context, lyrics) {
+              if (lyrics == null || lyrics.isEmpty) return unavailable();
 
-        // Re-evaluated when the setting changes, so toggling it takes effect
-        // without reloading the lyrics.
-        return ValueListenableBuilder<bool>(
-          valueListenable: syncedLyricsEnabled,
-          builder: (context, syncedEnabled, _) {
-            if (lyrics.isSynced && syncedEnabled) {
-              return SyncedLyricsView(
-                lyrics: lyrics,
-                songId: widget.metadata.id,
-                fontSize: widget.fullscreen ? 28 : 20,
-                textColor: textColor,
-                leftAlign: widget.fullscreen,
+              // Re-evaluated when the setting changes, so toggling it takes
+              // effect without reloading the lyrics.
+              return ValueListenableBuilder<bool>(
+                valueListenable: syncedLyricsEnabled,
+                builder: (context, syncedEnabled, _) {
+                  if (lyrics.isSynced && syncedEnabled) {
+                    return SyncedLyricsView(
+                      lyrics: lyrics,
+                      songId: widget.metadata.id,
+                      fontSize: widget.fullscreen ? 28 : 20,
+                      textColor: textColor,
+                      leftAlign: widget.fullscreen,
+                    );
+                  }
+
+                  return SingleChildScrollView(
+                    padding: const EdgeInsets.all(24),
+                    physics: const BouncingScrollPhysics(),
+                    child: Column(
+                      crossAxisAlignment: widget.fullscreen
+                          ? CrossAxisAlignment.start
+                          : CrossAxisAlignment.center,
+                      children: [
+                        if (!lyrics.isSynced) ...[
+                          Text(
+                            tt(
+                              'Lirik ini tidak punya timestamp, jadi tidak ikut bergerak bersama lagu.',
+                              'These lyrics have no timestamps, so they do not follow the song.',
+                            ),
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: textColor.withValues(alpha: 0.6),
+                            ),
+                            textAlign: widget.fullscreen
+                                ? TextAlign.left
+                                : TextAlign.center,
+                          ),
+                          const SizedBox(height: 14),
+                        ],
+                        Text(
+                          formatPlainLyrics(lyrics),
+                          style: TextStyle(
+                            fontSize: widget.fullscreen ? 24 : 18,
+                            fontWeight: widget.fullscreen
+                                ? FontWeight.w700
+                                : FontWeight.w500,
+                            color: textColor,
+                            height: 1.6,
+                          ),
+                          textAlign: widget.fullscreen
+                              ? TextAlign.left
+                              : TextAlign.center,
+                        ),
+                      ],
+                    ),
+                  );
+                },
               );
-            }
-
-            return SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
-              physics: const BouncingScrollPhysics(),
-              child: Column(
-                crossAxisAlignment: widget.fullscreen
-                    ? CrossAxisAlignment.start
-                    : CrossAxisAlignment.center,
-                children: [
-                  if (!lyrics.isSynced) ...[
-                    Text(
-                      tt(
-                        'Lirik ini tidak punya timestamp, jadi tidak ikut bergerak bersama lagu.',
-                        'These lyrics have no timestamps, so they do not follow the song.',
-                      ),
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        color: textColor.withValues(alpha: 0.6),
-                      ),
-                      textAlign: widget.fullscreen
-                          ? TextAlign.left
-                          : TextAlign.center,
-                    ),
-                    const SizedBox(height: 14),
-                  ],
-                  Text(
-                    formatPlainLyrics(lyrics),
-                    style: TextStyle(
-                      fontSize: widget.fullscreen ? 24 : 18,
-                      fontWeight: widget.fullscreen
-                          ? FontWeight.w700
-                          : FontWeight.w500,
-                      color: textColor,
-                      height: 1.6,
-                    ),
-                    textAlign: widget.fullscreen
-                        ? TextAlign.left
-                        : TextAlign.center,
-                  ),
-                ],
-              ),
-            );
-          },
-        );
-      },
+            },
+          ),
+        ),
+        Positioned(top: 8, left: 8, child: _sourcePill(textColor)),
+      ],
     );
   }
 }
