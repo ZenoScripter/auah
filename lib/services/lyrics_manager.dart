@@ -124,6 +124,17 @@ class LyricsManager {
     return plainFallback;
   }
 
+  /// Lyrics of one source only (the source picker on the player).
+  Future<Lyrics?> fetchFromSource(String id, TrackInfo track) async {
+    final variants = buildSearchVariants(track);
+    if (id == 'plain') return _searchPlain(variants);
+    return _runSource(
+      id,
+      variants,
+      LyricsProviders(get: _getWith, postForm: _postForm),
+    );
+  }
+
   Future<Lyrics?> _runSource(
     String id,
     List<TrackInfo> variants,

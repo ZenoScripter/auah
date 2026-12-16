@@ -994,9 +994,45 @@ Future<Map<String, dynamic>> getSongDetails(
 
 Lyrics? _lastLyricsResult;
 
+final Map<String, Future<Lyrics?>> _sourceLyricsCache = {};
+
+/// Lyrics of one specific source for a song (kept for the session so the
+/// source picker does not ask again).
+Future<Lyrics?> getLyricsFromSource(
+  String sourceId,
+  String? artist,
+  String title, {
+  Duration? duration,
+  String? album,
+  String? videoId,
+}) {
+  if (artist == null) return Future<Lyrics?>.value();
+  final key = '$sourceId|$artist - $title|${duration?.inSeconds}';
+  if (_sourceLyricsCache.length > 80) {
+    _sourceLyricsCache.remove(_sourceLyricsCache.keys.first);
+  }
+  return _sourceLyricsCache.putIfAbsent(key, () async {
+    try {
+      return await LyricsManager().fetchFromSource(
+        sourceId,
+        TrackInfo(
+          title: title,
+          artist: artist,
+          album: album,
+          duration: duration,
+          videoId: videoId,
+        ),
+      );
+    } catch (_) {
+      return null;
+    }
+  });
+}
+
 /// Forgets every cached lyric, e.g. after the user changed the sources.
 void resetLyricsCache() {
   LyricsManager.clearCache();
+  _sourceLyricsCache.clear();
   lastFetchedLyrics = null;
   _lastLyricsResult = null;
 }
