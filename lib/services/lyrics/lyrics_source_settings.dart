@@ -166,3 +166,34 @@ Future<void> saveLyricsSourceSettings(List<LyricsSourceSetting> value) async {
 }
 
 Future<void> resetLyricsSourceSettings() => saveLyricsSourceSettings(_defaults());
+
+const String _choiceKey = 'lyricsSourceChoices';
+
+/// The source the user picked for this song on the player, or null (automatic).
+String? readLyricsSourceChoice(String songId) {
+  if (songId.isEmpty) return null;
+  try {
+    final raw = Hive.box('settings').get(_choiceKey);
+    if (raw is Map) {
+      final value = raw[songId];
+      if (value is String && lyricsSourceInfo(value) != null) return value;
+    }
+  } catch (_) {}
+  return null;
+}
+
+Future<void> writeLyricsSourceChoice(String songId, String? sourceId) async {
+  if (songId.isEmpty) return;
+  try {
+    final box = Hive.box('settings');
+    final raw = box.get(_choiceKey);
+    final map = Map<String, dynamic>.from(
+      raw is Map ? raw : const <String, dynamic>{},
+    )..remove(songId);
+    if (sourceId != null) map[songId] = sourceId;
+    while (map.length > 500) {
+      map.remove(map.keys.first);
+    }
+    await box.put(_choiceKey, map);
+  } catch (_) {}
+}
