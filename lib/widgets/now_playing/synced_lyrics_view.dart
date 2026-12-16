@@ -21,8 +21,12 @@
 
 import 'dart:async';
 
+import 'dart:math' as math;
+
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:just_audio/just_audio.dart' show ProcessingState;
 import 'package:material_ui/material_ui.dart';
 import 'package:musify/main.dart';
 import 'package:musify/models/position_data.dart';
@@ -59,15 +63,25 @@ class SyncedLyricsView extends StatefulWidget {
   State<SyncedLyricsView> createState() => _SyncedLyricsViewState();
 }
 
-class _SyncedLyricsViewState extends State<SyncedLyricsView> {
+class _SyncedLyricsViewState extends State<SyncedLyricsView>
+    with SingleTickerProviderStateMixin {
   static const Duration _offsetStep = Duration(milliseconds: 500);
   static const Duration _manualScrollPause = Duration(seconds: 4);
-  static const Duration _scrollDuration = Duration(milliseconds: 350);
+  static const Duration _scrollDuration = Duration(milliseconds: 620);
 
   StreamSubscription<PositionData>? _positionSubscription;
   List<GlobalKey> _lineKeys = const [];
   Duration _position = Duration.zero;
-  int _activeWord = -1;
+
+  // Smooth clock: the audio position arrives a few times a second, so the
+  // time between samples is extrapolated (60 fps) while the audio is playing.
+  // Word-by-word lyrics read it, so the fill glides instead of stepping.
+  Ticker? _ticker;
+  final Stopwatch _clock = Stopwatch()..start();
+  final ValueNotifier<int> _smoothMs = ValueNotifier<int>(0);
+  int _sampleMs = 0;
+  int _sampleAtMs = 0;
+  bool _audible = false;
   Duration _offset = Duration.zero;
   Duration _autoOffset = Duration.zero;
   bool _hasSavedOffset = false;
@@ -77,21 +91,59 @@ class _SyncedLyricsViewState extends State<SyncedLyricsView> {
 
   List<LyricLine> get _lines => widget.lyrics.synced ?? const <LyricLine>[];
 
+  bool get _isWordSynced => widget.lyrics.isWordSynced;
+
+  void _takeSample(Duration position) {
+    _position = position;
+    _sampleMs = position.inMilliseconds;
+    _sampleAtMs = _clock.elapsedMilliseconds;
+    final player = audioHandler.audioPlayer;
+    _audible = player.playing && player.processingState == ProcessingState.ready;
+  }
+
+  int _nowMs() {
+    if (!_audible) return _sampleMs;
+    return _sampleMs + (_clock.elapsedMilliseconds - _sampleAtMs);
+  }
+
+  void _syncTicker() {
+    if (_isWordSynced) {
+      _ticker ??= createTicker(_onTick);
+      if (!_ticker!.isActive) unawaited(_ticker!.start());
+    } else {
+      _ticker?.stop();
+    }
+  }
+
+  void _onTick(Duration _) {
+    if (!mounted) return;
+    final ms = _nowMs();
+    _smoothMs.value = ms;
+    final index = widget.lyrics.lineIndexAt(
+      Duration(milliseconds: ms) + _offset,
+    );
+    if (index != _activeIndex) {
+      setState(() => _activeIndex = index);
+      _scheduleScrollToActive();
+    }
+  }
+
   @override
   void initState() {
     super.initState();
     _prepareLines();
     _loadOffset();
-    _position = audioHandler.currentPositionData.position;
+    _takeSample(audioHandler.currentPositionData.position);
     _resolveAutoOffset(audioHandler.currentPositionData.duration);
     _activeIndex = _computeActiveIndex();
     _positionSubscription = audioHandler.positionDataStream.listen((data) {
-      _position = data.position;
+      _takeSample(data.position);
       final before = _offset;
       _resolveAutoOffset(data.duration);
       if (_offset != before && mounted) setState(() {});
-      _refreshActiveLine();
+      if (!_isWordSynced) _refreshActiveLine();
     });
+    _syncTicker();
     _scheduleScrollToActive(animate: false);
   }
 
@@ -103,6 +155,7 @@ class _SyncedLyricsViewState extends State<SyncedLyricsView> {
       _loadOffset();
       _resolveAutoOffset(audioHandler.currentPositionData.duration);
       _activeIndex = _computeActiveIndex();
+      _syncTicker();
       _scheduleScrollToActive(animate: false);
     }
   }
@@ -110,6 +163,8 @@ class _SyncedLyricsViewState extends State<SyncedLyricsView> {
   @override
   void dispose() {
     unawaited(_positionSubscription?.cancel());
+    _ticker?.dispose();
+    _smoothMs.dispose();
     super.dispose();
   }
 
@@ -165,37 +220,16 @@ class _SyncedLyricsViewState extends State<SyncedLyricsView> {
     _lineKeys = List<GlobalKey>.generate(_lines.length, (_) => GlobalKey());
   }
 
-  int _computeActiveIndex() => widget.lyrics.lineIndexAt(_position + _offset);
-
-  /// Index of the word being sung in [line], or -1 (word-by-word lyrics).
-  int _wordIndexAt(LyricLine line) {
-    final words = line.words;
-    if (words == null) return -1;
-    final time = _position + _offset;
-    var found = -1;
-    for (var i = 0; i < words.length; i++) {
-      if (words[i].start <= time) {
-        found = i;
-      } else {
-        break;
-      }
-    }
-    return found;
+  int _computeActiveIndex() {
+    final now = _isWordSynced ? Duration(milliseconds: _nowMs()) : _position;
+    return widget.lyrics.lineIndexAt(now + _offset);
   }
 
   void _refreshActiveLine() {
     final index = _computeActiveIndex();
-    final lines = _lines;
-    final word = index >= 0 && index < lines.length
-        ? _wordIndexAt(lines[index])
-        : -1;
-    if ((index == _activeIndex && word == _activeWord) || !mounted) return;
-    final lineChanged = index != _activeIndex;
-    setState(() {
-      _activeIndex = index;
-      _activeWord = word;
-    });
-    if (lineChanged) _scheduleScrollToActive();
+    if (index == _activeIndex || !mounted) return;
+    setState(() => _activeIndex = index);
+    _scheduleScrollToActive();
   }
 
   void _scheduleScrollToActive({bool animate = true}) {
@@ -212,7 +246,7 @@ class _SyncedLyricsViewState extends State<SyncedLyricsView> {
           lineContext,
           alignment: 0.4,
           duration: animate ? _scrollDuration : Duration.zero,
-          curve: Curves.easeOutCubic,
+          curve: Curves.easeInOutCubic,
         ),
       );
     });
@@ -309,46 +343,75 @@ class _SyncedLyricsViewState extends State<SyncedLyricsView> {
     );
   }
 
-  /// The active word-by-word line lights up word after word; every other line
-  /// is plain text.
-  Widget _lineText(LyricLine line, bool isActive, Color baseColor) {
-    final words = line.words;
-    if (!isActive || words == null || words.isEmpty) {
-      return Text(line.text.isEmpty ? '♪' : line.text);
-    }
-    return Text.rich(
-      TextSpan(
+  /// A word-by-word line: the same layout whether it is active or not (no
+  /// re-wrapping when it becomes active); only the active line follows the
+  /// smooth clock and fills each word as it is sung.
+  Widget _wordLine(LyricLine line, bool isActive, Color baseColor) {
+    final words = line.words!;
+    final style = TextStyle(
+      fontSize: widget.fontSize,
+      height: 1.4,
+      fontWeight: FontWeight.w700,
+    );
+
+    Widget build(int nowMs) {
+      return Wrap(
+        alignment: widget.leftAlign ? WrapAlignment.start : WrapAlignment.center,
         children: [
           for (var i = 0; i < words.length; i++)
-            TextSpan(
-              text: words[i].text,
-              style: TextStyle(
-                color: baseColor.withValues(alpha: i <= _activeWord ? 1 : 0.5),
-              ),
+            _KaraokeWord(
+              text: i == words.length - 1
+                  ? words[i].text.trimRight()
+                  : words[i].text,
+              startMs: words[i].start.inMilliseconds,
+              endMs: words[i].end.inMilliseconds,
+              nowMs: nowMs,
+              active: isActive,
+              color: baseColor,
+              style: style,
             ),
         ],
-      ),
+      );
+    }
+
+    if (!isActive) return build(0);
+    return ValueListenableBuilder<int>(
+      valueListenable: _smoothMs,
+      builder: (context, ms, _) => build(ms + _offset.inMilliseconds),
     );
   }
 
   Widget _buildLine(int index, LyricLine line, Color baseColor) {
     final isActive = index == _activeIndex;
+    final alignment = widget.leftAlign ? Alignment.centerLeft : Alignment.center;
+    final align = widget.leftAlign ? TextAlign.left : TextAlign.center;
+
     return GestureDetector(
       key: _lineKeys[index],
       behavior: HitTestBehavior.opaque,
       onTap: () => _seekToLine(line),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6),
-        child: AnimatedDefaultTextStyle(
-          duration: const Duration(milliseconds: 200),
-          style: TextStyle(
-            fontSize: widget.fontSize,
-            height: 1.4,
-            fontWeight: isActive ? FontWeight.w800 : FontWeight.w500,
-            color: baseColor.withValues(alpha: isActive ? 1 : 0.45),
-          ),
-          textAlign: widget.leftAlign ? TextAlign.left : TextAlign.center,
-          child: _lineText(line, isActive, baseColor),
+        padding: const EdgeInsets.symmetric(vertical: 7),
+        child: AnimatedScale(
+          scale: isActive ? 1 : 0.94,
+          alignment: alignment,
+          duration: const Duration(milliseconds: 420),
+          curve: Curves.easeOutCubic,
+          child: line.hasWords
+              ? _wordLine(line, isActive, baseColor)
+              : AnimatedDefaultTextStyle(
+                  duration: const Duration(milliseconds: 320),
+                  curve: Curves.easeOutCubic,
+                  style: TextStyle(
+                    fontSize: widget.fontSize,
+                    height: 1.4,
+                    // One weight for every line, so lines never re-wrap.
+                    fontWeight: FontWeight.w700,
+                    color: baseColor.withValues(alpha: isActive ? 1 : 0.4),
+                  ),
+                  textAlign: align,
+                  child: Text(line.text.isEmpty ? '♪' : line.text),
+                ),
         ),
       ),
     );
@@ -384,6 +447,70 @@ class _SyncedLyricsViewState extends State<SyncedLyricsView> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// One word of a word-by-word line. While it is being sung the color sweeps
+/// across it with a soft edge, and it rises a few pixels and settles back.
+class _KaraokeWord extends StatelessWidget {
+  const _KaraokeWord({
+    required this.text,
+    required this.startMs,
+    required this.endMs,
+    required this.nowMs,
+    required this.active,
+    required this.color,
+    required this.style,
+  });
+
+  final String text;
+  final int startMs;
+  final int endMs;
+  final int nowMs;
+  final bool active;
+  final Color color;
+  final TextStyle style;
+
+  static const double _feather = 0.35;
+
+  @override
+  Widget build(BuildContext context) {
+    final dim = color.withValues(alpha: 0.4);
+    final core = text.trimRight();
+    final trailing = text.length - core.length;
+
+    Widget word;
+    if (!active || nowMs < startMs) {
+      word = Text(core, style: style.copyWith(color: dim));
+    } else {
+      final span = math.max(endMs - startMs, 1);
+      final progress = ((nowMs - startMs) / span).clamp(0.0, 1.0);
+      if (progress >= 1) {
+        word = Text(core, style: style.copyWith(color: color));
+      } else {
+        final edge = -_feather + progress * (1 + 2 * _feather);
+        final from = (edge - _feather).clamp(0.0, 1.0);
+        final to = edge.clamp(0.0, 1.0);
+        final lift = -3.0 * math.sin(progress * math.pi);
+        word = Transform.translate(
+          offset: Offset(0, lift),
+          child: ShaderMask(
+            blendMode: BlendMode.srcIn,
+            shaderCallback: (rect) => LinearGradient(
+              colors: [color, color, dim, dim],
+              stops: [0, from, to, 1],
+            ).createShader(rect),
+            child: Text(core, style: style.copyWith(color: Colors.white)),
+          ),
+        );
+      }
+    }
+
+    if (trailing == 0) return word;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [word, Text(' ' * trailing, style: style)],
     );
   }
 }

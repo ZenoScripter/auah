@@ -29,10 +29,12 @@ import 'package:musify/main.dart' show audioHandler;
 import 'package:musify/models/position_data.dart';
 import 'package:musify/services/common_services.dart';
 import 'package:musify/services/lyrics/lyrics_models.dart';
+import 'package:musify/services/lyrics/lyrics_source_settings.dart';
 import 'package:musify/services/settings_manager.dart';
 import 'package:musify/utilities/async_loader.dart';
 import 'package:musify/utilities/skyfy_text.dart';
 import 'package:musify/widgets/flip_card.dart';
+import 'package:musify/widgets/now_playing/lyrics_source_picker.dart';
 import 'package:musify/widgets/now_playing/synced_lyrics_view.dart';
 import 'package:musify/widgets/song_artwork.dart';
 
@@ -185,6 +187,9 @@ class _LyricsViewState extends State<_LyricsView> {
   String? _resolvedKey;
   late Future<Lyrics?> _lyricsFuture;
 
+  /// The lyrics on screen (to show which source they come from).
+  Lyrics? _shown;
+
   @override
   void initState() {
     super.initState();
@@ -197,16 +202,109 @@ class _LyricsViewState extends State<_LyricsView> {
     _resolveIfNeeded();
   }
 
-  void _resolveIfNeeded() {
+  void _resolveIfNeeded({bool force = false}) {
     final key = '${widget.metadata.artist} - ${widget.metadata.title}';
-    if (key == _resolvedKey) return;
+    if (!force && key == _resolvedKey) return;
     _resolvedKey = key;
-    _lyricsFuture = getSongLyricsResult(
+    _shown = null;
+    _lyricsFuture = _load(key);
+  }
+
+  /// The source the user picked for this song, if any, else the usual order.
+  Future<Lyrics?> _load(String key) async {
+    Lyrics? result;
+    final choice = readLyricsSourceChoice(widget.metadata.id);
+    if (choice != null) {
+      result = await getLyricsFromSource(
+        choice,
+        widget.metadata.artist,
+        widget.metadata.title,
+        duration: widget.metadata.duration,
+        album: widget.metadata.album,
+        videoId: widget.metadata.id,
+      );
+    }
+    result ??= await getSongLyricsResult(
       widget.metadata.artist,
       widget.metadata.title,
       duration: widget.metadata.duration,
       album: widget.metadata.album,
       videoId: widget.metadata.id,
+    );
+    // Ignore the answer when the song changed in the meantime.
+    if (mounted && key == _resolvedKey) setState(() => _shown = result);
+    return result;
+  }
+
+  Future<void> _openPicker() async {
+    final result = await showLyricsSourcePicker(
+      context,
+      metadata: widget.metadata,
+      currentSourceId: _shown?.sourceId,
+    );
+    if (result == null || !mounted) return;
+
+    final id = widget.metadata.id;
+    if (result.automatic) {
+      await writeLyricsSourceChoice(id, null);
+      if (!mounted) return;
+      setState(() => _resolveIfNeeded(force: true));
+      return;
+    }
+    await writeLyricsSourceChoice(id, result.sourceId);
+    if (!mounted) return;
+    setState(() {
+      _shown = result.lyrics;
+      _lyricsFuture = Future<Lyrics?>.value(result.lyrics);
+    });
+  }
+
+  Widget _sourcePill(Color textColor) {
+    final label = _shown?.source ?? tt('Sumber', 'Source');
+    return GestureDetector(
+      onTap: _openPicker,
+      child: Container(
+        constraints: const BoxConstraints(maxWidth: 150),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: textColor.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  color: textColor,
+                ),
+              ),
+            ),
+            const SizedBox(width: 4),
+            Icon(
+              FluentIcons.chevron_down_24_regular,
+              size: 14,
+              color: textColor,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLyrics(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final textColor = widget.textColor ?? colorScheme.onSecondaryContainer;
+    return Stack(
+      children: [
+        Positioned.fill(child: _buildLyrics(context)),
+        Positioned(top: 8, left: 8, child: _sourcePill(textColor)),
+      ],
     );
   }
 
