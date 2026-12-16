@@ -77,5 +77,88 @@ service cloud.firestore {
 
       allow update, delete: if false;
     }
+
+    function roomMember(code) {
+      return exists(/databases/$(database)/documents/rooms/$(code)/members/$(request.auth.uid));
+    }
+
+    function roomHost(code) {
+      return signedIn()
+        && get(/databases/$(database)/documents/rooms/$(code)).data.hostUid == request.auth.uid;
+    }
+
+    function roomAllowsControl(code) {
+      return signedIn()
+        && get(/databases/$(database)/documents/rooms/$(code)).data.allowMemberControl == true;
+    }
+
+    function validRoomMember(member, uid) {
+      return member.keys().hasOnly(['uid', 'displayName', 'photo', 'joinedAt'])
+        && member.uid == uid
+        && member.displayName is string
+        && member.displayName.size() >= 1
+        && member.displayName.size() <= 60
+        && (!('photo' in member)
+          || member.photo == null
+          || (member.photo is string && member.photo.size() <= 2048))
+        && member.joinedAt is timestamp;
+    }
+
+    match /rooms/{code} {
+      allow get: if signedIn()
+        && (roomMember(code)
+          || !exists(/databases/$(database)/documents/rooms/$(code)));
+      allow list: if false;
+
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly([
+          'roomCode', 'hostUid', 'hostName', 'allowMemberControl',
+          'createdAt', 'updatedAt', 'state'
+        ])
+        && request.resource.data.roomCode == code
+        && request.resource.data.hostUid == request.auth.uid
+        && request.resource.data.hostName is string
+        && request.resource.data.hostName.size() >= 1
+        && request.resource.data.hostName.size() <= 60
+        && request.resource.data.allowMemberControl is bool;
+
+      allow update: if roomHost(code);
+      allow delete: if roomHost(code);
+
+      match /members/{uid} {
+        allow read: if signedIn() && roomMember(code);
+        allow create: if isOwner(uid)
+          && validRoomMember(request.resource.data, uid)
+          && exists(/databases/$(database)/documents/rooms/$(code));
+        allow update: if isOwner(uid)
+          && validRoomMember(request.resource.data, uid)
+          && request.resource.data.joinedAt == resource.data.joinedAt;
+        allow delete: if isOwner(uid) || roomHost(code);
+      }
+
+      match /commands/{commandId} {
+        allow read: if signedIn() && roomMember(code);
+        allow create: if signedIn()
+          && roomMember(code)
+          && (roomHost(code) || roomAllowsControl(code))
+          && request.resource.data.keys().hasOnly([
+            'action', 'positionMs', 'song', 'requestedBy',
+            'processed', 'createdAt'
+          ])
+          && request.resource.data.action in [
+            'play', 'pause', 'seek', 'next', 'previous', 'playSong'
+          ]
+          && request.resource.data.requestedBy == request.auth.uid
+          && request.resource.data.createdAt is timestamp
+          && (request.resource.data.action != 'seek'
+            || (request.resource.data.positionMs is number
+              && request.resource.data.positionMs >= 0))
+          && (request.resource.data.action != 'playSong'
+            || request.resource.data.song is map)
+          && request.resource.data.processed == false;
+        allow update: if roomHost(code);
+        allow delete: if roomHost(code);
+      }
+    }
   }
 }

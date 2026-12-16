@@ -33,6 +33,7 @@ import 'package:musify/screens/equalizer_page.dart';
 import 'package:musify/screens/home_page.dart';
 import 'package:musify/screens/import_spotify_playlist_page.dart';
 import 'package:musify/screens/library_page.dart';
+import 'package:musify/screens/listen_together_page.dart';
 import 'package:musify/screens/lyrics_sources_page.dart';
 import 'package:musify/screens/onboarding_page.dart';
 import 'package:musify/screens/playlist_folder_page.dart';
@@ -318,6 +319,13 @@ class NavigationManager {
                 path: 'auth',
                 pageBuilder: (context, state) =>
                     _pushPage(child: const AuthPage(), state: state),
+              ),
+              GoRoute(
+                path: 'listen-together',
+                pageBuilder: (context, state) => _pushPage(
+                  child: const ListenTogetherPage(),
+                  state: state,
+                ),
               ),
               GoRoute(
                 path: 'complete-profile',

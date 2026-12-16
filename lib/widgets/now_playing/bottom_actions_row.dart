@@ -21,6 +21,7 @@
 
 import 'package:audio_service/audio_service.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:musify/extensions/l10n.dart';
 import 'package:musify/main.dart';
@@ -202,6 +203,16 @@ class _BottomActionsRowState extends State<BottomActionsRow> {
                 size: responsiveIconSize,
                 onPressed: widget.lyricsController.flipcard,
                 tooltip: l10n.lyrics,
+              ),
+            if (!isRadioStation)
+              _buildSimpleActionButton(
+                context: context,
+                icon: FluentIcons.people_24_regular,
+                colorScheme: colorScheme,
+                size: responsiveIconSize,
+                onPressed: () =>
+                    context.push('/settings/listen-together'),
+                tooltip: 'Listen Together',
               ),
             _buildActionButton(
               context: context,

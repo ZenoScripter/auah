@@ -146,6 +146,15 @@ class ProfilePage extends StatelessWidget {
                   onTap: () => context.push('/settings/edit-profile'),
                 ),
                 SkyfyMenuTile(
+                  icon: FluentIcons.people_24_regular,
+                  title: 'Listen Together',
+                  subtitle: tt(
+                    'Dengarkan lagu sinkron dengan teman',
+                    'Listen to music in sync with friends',
+                  ),
+                  onTap: () => context.push('/settings/listen-together'),
+                ),
+                SkyfyMenuTile(
                   icon: FluentIcons.color_24_regular,
                   title: 'Appearance',
                   subtitle: tt(

@@ -39,6 +39,7 @@ import 'package:musify/services/desktop_media_artwork.dart';
 import 'package:musify/services/io_service.dart';
 import 'package:musify/services/linux_media_controls.dart';
 import 'package:musify/services/listening_stats_service.dart';
+import 'package:musify/services/listen_together_service.dart';
 import 'package:musify/services/logger_service.dart';
 import 'package:musify/services/playlist_sharing.dart';
 import 'package:musify/services/playlists_manager.dart';
@@ -357,6 +358,8 @@ Future<void> initialisation() async {
       JustAudioMediaKit.ensureInitialized();
       audioHandler = MusifyAudioHandler();
     }
+
+    ListenTogetherService.instance.init(audioHandler);
 
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
       final artwork = DesktopMediaArtwork();
