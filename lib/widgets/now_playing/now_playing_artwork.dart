@@ -297,17 +297,6 @@ class _LyricsViewState extends State<_LyricsView> {
     );
   }
 
-  Widget _buildLyrics(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final textColor = widget.textColor ?? colorScheme.onSecondaryContainer;
-    return Stack(
-      children: [
-        Positioned.fill(child: _buildLyrics(context)),
-        Positioned(top: 8, left: 8, child: _sourcePill(textColor)),
-      ],
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
