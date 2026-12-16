@@ -133,7 +133,7 @@ class LyricsProviders {
       's': cleanTitle(t.title),
       'a': cleanArtist(t.artist),
       'd': '$seconds',
-      if (t.album != null && t.album!.isNotEmpty) 'al': t.album!,
+      if (t.album != null && t.album.isNotEmpty) 'al': t.album,
     });
     final data = _json(await get(uri));
     if (data is! Map) return null;
@@ -145,12 +145,12 @@ class LyricsProviders {
   // ----------------------------------------------------------------- Unison
 
   Future<Lyrics?> _unison(TrackInfo t) async {
-    final params = (t.videoId != null && t.videoId!.isNotEmpty)
-        ? {'v': t.videoId!}
+    final params = (t.videoId != null && t.videoId.isNotEmpty)
+        ? {'v': t.videoId}
         : {
             'song': cleanTitle(t.title),
             'artist': cleanArtist(t.artist),
-            if (t.duration != null) 'duration': '${t.duration!.inSeconds}',
+            if (t.duration != null) 'duration': '${t.duration.inSeconds}',
           };
     final data = _json(await get(Uri.https('unison.betterlyrics.org', '/lyrics', params)));
     if (data is! Map) return null;
@@ -170,9 +170,9 @@ class LyricsProviders {
     final uri = Uri.https('lyricsplus.binimum.org', '/v2/lyrics/get', {
       'title': cleanTitle(t.title),
       'artist': cleanArtist(t.artist),
-      if (t.album != null && t.album!.isNotEmpty) 'album': t.album!,
-      if (t.duration != null && t.duration!.inSeconds > 0)
-        'duration': '${t.duration!.inSeconds}',
+      if (t.album != null && t.album.isNotEmpty) 'album': t.album,
+      if (t.duration != null && t.duration.inSeconds > 0)
+        'duration': '${t.duration.inSeconds}',
     });
     final data = _json(await get(uri));
     if (data is! Map<String, dynamic>) return null;
