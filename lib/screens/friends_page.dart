@@ -120,7 +120,7 @@ class _FriendsPageState extends State<FriendsPage> {
                       autocorrect: false,
                       maxLength: 21,
                       onSubmitted: (_) => _find(),
-                      decoration: InputDecoration(
+                      decoration: const InputDecoration(
                         prefixText: '@',
                         counterText: '',
                         hintText: 'username',

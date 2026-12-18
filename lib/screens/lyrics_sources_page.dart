@@ -80,10 +80,9 @@ class LyricsSourcesPage extends StatelessWidget {
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
                   itemCount: items.length,
                   footer: const MiniPlayerBottomSpace(),
-                  onReorder: (oldIndex, newIndex) {
+                  onReorderItem: (oldIndex, newIndex) {
                     final list = [...items];
-                    final target = newIndex > oldIndex ? newIndex - 1 : newIndex;
-                    list.insert(target, list.removeAt(oldIndex));
+                    list.insert(newIndex, list.removeAt(oldIndex));
                     _save(list);
                   },
                   itemBuilder: (context, index) {
