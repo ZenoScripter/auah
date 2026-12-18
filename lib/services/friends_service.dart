@@ -21,7 +21,8 @@
 
 import 'dart:async';
 
-import 'package:cloud_firestore/cloud_firestore.dart' show FieldValue, FirebaseFirestore;
+import 'package:cloud_firestore/cloud_firestore.dart'
+    show FieldValue, FirebaseException, FirebaseFirestore;
 import 'package:material_ui/material_ui.dart';
 import 'package:musify/main.dart' show logger;
 import 'package:musify/services/account_service.dart';
@@ -116,7 +117,8 @@ class FriendsService {
 
     _incomingSub = _db
         .collection('friendRequests')
-        .where('toUid', isEqualTo: uid)
+        .doc(uid)
+        .collection('from')
         .snapshots()
         .listen(
       (snap) {
@@ -124,7 +126,7 @@ class FriendsService {
           ..clear()
           ..addEntries(snap.docs.map((d) {
             final data = d.data();
-            final from = (data['fromUid'] ?? '').toString();
+            final from = (data['fromUid'] ?? d.id).toString();
             return MapEntry(
               from,
               FriendRequestEntry(
@@ -141,7 +143,7 @@ class FriendsService {
     );
 
     _outgoingSub = _db
-        .collection('friendRequests')
+        .collectionGroup('from')
         .where('fromUid', isEqualTo: uid)
         .snapshots()
         .listen(
@@ -214,32 +216,50 @@ class FriendsService {
   Future<void> sendRequest(PublicProfile target) async {
     final me = _me();
     final myProfile = await _profile(me);
-    final alreadyFriends = (await _db.collection('friends').doc(me).collection('list').doc(target.uid).get()).exists;
-    final sent = (await _db.collection('friendRequests').doc(friendRequestId(me, target.uid)).get()).exists;
-    final received = (await _db.collection('friendRequests').doc(friendRequestId(target.uid, me)).get()).exists;
-    final blockedByTarget = (await _db.collection('blocks').doc(target.uid).collection('list').doc(me).get()).exists;
+    final alreadyFriends = (await _db
+            .collection('friends')
+            .doc(me)
+            .collection('list')
+            .doc(target.uid)
+            .get())
+        .exists;
 
     final reason = friendRequestBlocker(
       me: me,
       target: target.uid,
       alreadyFriends: alreadyFriends,
-      requestAlreadySent: sent,
-      requestAlreadyReceived: received,
-      blockedByTarget: blockedByTarget,
+      requestAlreadySent: false,
+      requestAlreadyReceived: false,
+      blockedByTarget: false,
     );
     if (reason != null) {
       throw AccountException(_reasonText(reason));
     }
 
-    await _db.collection('friendRequests').doc(friendRequestId(me, target.uid)).set({
-      'fromUid': me,
-      'toUid': target.uid,
-      'fromName': myProfile?.name ?? '',
-      'fromUsername': myProfile?.username ?? '',
-      'toName': target.name,
-      'toUsername': target.username,
-      'createdAt': FieldValue.serverTimestamp(),
-    });
+    try {
+      await _db
+          .collection('friendRequests')
+          .doc(target.uid)
+          .collection('from')
+          .doc(me)
+          .set({
+        'fromUid': me,
+        'toUid': target.uid,
+        'fromName': myProfile?.name ?? '',
+        'fromUsername': myProfile?.username ?? '',
+        'toName': target.name,
+        'toUsername': target.username,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    } on FirebaseException catch (e) {
+      if (e.code == 'permission-denied') {
+        throw AccountException(tt(
+          'Permintaan tidak bisa dikirim: sudah ada, atau kamu diblokir',
+          'The request cannot be sent: it already exists, or you are blocked',
+        ));
+      }
+      rethrow;
+    }
   }
 
   /// Receiver accepts: both friend documents and the request are changed in
@@ -258,17 +278,17 @@ class FriendsService {
         'name': mine?.name ?? '',
         'since': FieldValue.serverTimestamp(),
       })
-      ..delete(_db.collection('friendRequests').doc(friendRequestId(request.uid, me)));
+      ..delete(_db.collection('friendRequests').doc(me).collection('from').doc(request.uid));
     await batch.commit();
   }
 
   /// Receiver rejects, or sender cancels: the request simply goes away.
   Future<void> dismissRequest(FriendRequestEntry request) async {
     final me = _me();
-    final id = request.incoming
-        ? friendRequestId(request.uid, me)
-        : friendRequestId(me, request.uid);
-    await _db.collection('friendRequests').doc(id).delete();
+    final ref = request.incoming
+        ? _db.collection('friendRequests').doc(me).collection('from').doc(request.uid)
+        : _db.collection('friendRequests').doc(request.uid).collection('from').doc(me);
+    await ref.delete();
   }
 
   // ---------------------------------------------------------- friends/block
@@ -289,8 +309,8 @@ class FriendsService {
       })
       ..delete(_db.collection('friends').doc(me).collection('list').doc(uid))
       ..delete(_db.collection('friends').doc(uid).collection('list').doc(me))
-      ..delete(_db.collection('friendRequests').doc(friendRequestId(me, uid)))
-      ..delete(_db.collection('friendRequests').doc(friendRequestId(uid, me)));
+      ..delete(_db.collection('friendRequests').doc(me).collection('from').doc(uid))
+      ..delete(_db.collection('friendRequests').doc(uid).collection('from').doc(me));
     await batch.commit();
   }
 
