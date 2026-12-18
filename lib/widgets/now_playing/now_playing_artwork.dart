@@ -297,7 +297,8 @@ class _LyricsViewState extends State<_LyricsView> {
     );
   }
 
-  Widget _buildLyrics(BuildContext context) {
+  @override
+  Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final textColor = widget.textColor ?? colorScheme.onSecondaryContainer;
     return Stack(
@@ -308,8 +309,7 @@ class _LyricsViewState extends State<_LyricsView> {
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
+  Widget _buildLyrics(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final textColor = widget.textColor ?? colorScheme.onSecondaryContainer;
 
