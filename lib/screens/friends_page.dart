@@ -27,6 +27,7 @@ import 'package:musify/services/friends_service.dart';
 import 'package:musify/utilities/flutter_toast.dart';
 import 'package:musify/utilities/skyfy_text.dart';
 import 'package:musify/widgets/mini_player_bottom_space.dart';
+import 'package:musify/widgets/user_avatar.dart';
 
 /// Friends: find someone by username, accept or decline requests, see and
 /// remove friends, block people.
@@ -165,6 +166,7 @@ class _FriendsPageState extends State<FriendsPage> {
                         _Heading(tt('Permintaan masuk', 'Incoming requests')),
                         for (final r in incoming)
                           _Row(
+                            leading: UserAvatar(uid: r.uid, name: r.name),
                             title: r.name.isEmpty ? '@${r.username}' : r.name,
                             subtitle: '@${r.username}',
                             trailing: Row(
@@ -192,6 +194,7 @@ class _FriendsPageState extends State<FriendsPage> {
                         _Heading(tt('Permintaan terkirim', 'Sent requests')),
                         for (final r in outgoing)
                           _Row(
+                            leading: UserAvatar(uid: r.uid, name: r.name),
                             title: r.name.isEmpty ? '@${r.username}' : r.name,
                             subtitle: '@${r.username} · ${tt('menunggu', 'pending')}',
                             trailing: TextButton(
@@ -224,6 +227,7 @@ class _FriendsPageState extends State<FriendsPage> {
                     children: [
                       for (final f in list)
                         _Row(
+                          leading: UserAvatar(uid: f.uid, name: f.name),
                           title: f.name.isEmpty ? '@${f.username}' : f.name,
                           subtitle: '@${f.username}',
                           trailing: PopupMenuButton<String>(
@@ -272,11 +276,12 @@ class _Heading extends StatelessWidget {
 }
 
 class _Row extends StatelessWidget {
-  const _Row({required this.title, required this.subtitle, required this.trailing});
+  const _Row({required this.title, required this.subtitle, required this.trailing, this.leading});
 
   final String title;
   final String subtitle;
   final Widget trailing;
+  final Widget? leading;
 
   @override
   Widget build(BuildContext context) {
@@ -291,6 +296,7 @@ class _Row extends StatelessWidget {
       ),
       child: Row(
         children: [
+          if (leading != null) ...[leading!, const SizedBox(width: 12)],
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -317,6 +323,7 @@ class _SearchResult extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _Row(
+      leading: UserAvatar(uid: profile.uid, name: profile.name),
       title: profile.name.isEmpty ? '@${profile.username}' : profile.name,
       subtitle: profile.bio.isEmpty ? '@${profile.username}' : '@${profile.username} · ${profile.bio}',
       trailing: Row(

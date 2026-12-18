@@ -29,6 +29,7 @@ import 'package:musify/utilities/flutter_toast.dart';
 import 'package:musify/utilities/skyfy_text.dart';
 import 'package:musify/widgets/mini_player_bottom_space.dart';
 import 'package:musify/widgets/skyfy_widgets.dart';
+import 'package:musify/widgets/user_avatar.dart';
 
 /// Create a room, join one with its code, see who is listening.
 class ListenTogetherPage extends StatefulWidget {
@@ -236,13 +237,7 @@ class _ListenTogetherPageState extends State<ListenTogetherPage> {
               for (final m in list)
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: CircleAvatar(
-                    backgroundColor: colorScheme.primary.withValues(alpha: 0.2),
-                    child: Text(
-                      m.name.isEmpty ? '?' : m.name[0].toUpperCase(),
-                      style: TextStyle(color: colorScheme.primary),
-                    ),
-                  ),
+                  leading: UserAvatar(uid: m.uid, name: m.name),
                   title: Text(m.name),
                   trailing: m.isHost
                       ? Text(tt('Host', 'Host'), style: TextStyle(color: colorScheme.primary))
