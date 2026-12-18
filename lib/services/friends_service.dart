@@ -247,18 +247,18 @@ class FriendsService {
   Future<void> accept(FriendRequestEntry request) async {
     final me = _me();
     final mine = await _profile(me);
-    final batch = _db.batch();
-    batch.set(_db.collection('friends').doc(me).collection('list').doc(request.uid), {
-      'username': request.username,
-      'name': request.name,
-      'since': FieldValue.serverTimestamp(),
-    });
-    batch.set(_db.collection('friends').doc(request.uid).collection('list').doc(me), {
-      'username': mine?.username ?? '',
-      'name': mine?.name ?? '',
-      'since': FieldValue.serverTimestamp(),
-    });
-    batch.delete(_db.collection('friendRequests').doc(friendRequestId(request.uid, me)));
+    final batch = _db.batch()
+      ..set(_db.collection('friends').doc(me).collection('list').doc(request.uid), {
+        'username': request.username,
+        'name': request.name,
+        'since': FieldValue.serverTimestamp(),
+      })
+      ..set(_db.collection('friends').doc(request.uid).collection('list').doc(me), {
+        'username': mine?.username ?? '',
+        'name': mine?.name ?? '',
+        'since': FieldValue.serverTimestamp(),
+      })
+      ..delete(_db.collection('friendRequests').doc(friendRequestId(request.uid, me)));
     await batch.commit();
   }
 
@@ -275,22 +275,22 @@ class FriendsService {
 
   Future<void> removeFriend(String friendUid) async {
     final me = _me();
-    final batch = _db.batch();
-    batch.delete(_db.collection('friends').doc(me).collection('list').doc(friendUid));
-    batch.delete(_db.collection('friends').doc(friendUid).collection('list').doc(me));
+    final batch = _db.batch()
+      ..delete(_db.collection('friends').doc(me).collection('list').doc(friendUid))
+      ..delete(_db.collection('friends').doc(friendUid).collection('list').doc(me));
     await batch.commit();
   }
 
   Future<void> block(String uid) async {
     final me = _me();
-    final batch = _db.batch();
-    batch.set(_db.collection('blocks').doc(me).collection('list').doc(uid), {
-      'since': FieldValue.serverTimestamp(),
-    });
-    batch.delete(_db.collection('friends').doc(me).collection('list').doc(uid));
-    batch.delete(_db.collection('friends').doc(uid).collection('list').doc(me));
-    batch.delete(_db.collection('friendRequests').doc(friendRequestId(me, uid)));
-    batch.delete(_db.collection('friendRequests').doc(friendRequestId(uid, me)));
+    final batch = _db.batch()
+      ..set(_db.collection('blocks').doc(me).collection('list').doc(uid), {
+        'since': FieldValue.serverTimestamp(),
+      })
+      ..delete(_db.collection('friends').doc(me).collection('list').doc(uid))
+      ..delete(_db.collection('friends').doc(uid).collection('list').doc(me))
+      ..delete(_db.collection('friendRequests').doc(friendRequestId(me, uid)))
+      ..delete(_db.collection('friendRequests').doc(friendRequestId(uid, me)));
     await batch.commit();
   }
 
