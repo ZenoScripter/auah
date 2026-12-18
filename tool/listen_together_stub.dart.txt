@@ -1,0 +1,70 @@
+/*
+ *     Copyright (C) 2026 Valeri Gokadze
+ *
+ *     Musify is free software: you can redistribute it and/or modify
+ *     it under the terms of the GNU General Public License as published by
+ *     the Free Software Foundation, either version 3 of the License, or
+ *     (at your option) any later version.
+ *
+ *     Musify is distributed in the hope that it will be useful,
+ *     but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *     MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *     GNU General Public License for more details.
+ *
+ *     You should have received a copy of the GNU General Public License
+ *     along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ *
+ *
+ *     For more information about Musify, including how to contribute,
+ *     please visit: https://github.com/gokadzev/Musify
+ */
+
+// Desktop (Windows/Linux) version of listen_together_service.dart: same
+// public API, no Firebase. The desktop CI workflow copies this file over
+// lib/services/listen_together_service.dart.
+
+import 'package:material_ui/material_ui.dart';
+import 'package:musify/services/account_service.dart';
+import 'package:musify/utilities/skyfy_text.dart';
+
+enum ListenTogetherRole { none, host, guest }
+
+class RoomMember {
+  const RoomMember({required this.uid, required this.name, required this.isHost});
+
+  final String uid;
+  final String name;
+  final bool isHost;
+}
+
+class ListenTogetherService {
+  ListenTogetherService._();
+
+  static final ListenTogetherService instance = ListenTogetherService._();
+
+  final ValueNotifier<ListenTogetherRole> role =
+      ValueNotifier<ListenTogetherRole>(ListenTogetherRole.none);
+  final ValueNotifier<String?> code = ValueNotifier<String?>(null);
+  final ValueNotifier<List<RoomMember>> members =
+      ValueNotifier<List<RoomMember>>(const []);
+  final ValueNotifier<String?> hostName = ValueNotifier<String?>(null);
+  final ValueNotifier<Map<String, dynamic>?> roomSong =
+      ValueNotifier<Map<String, dynamic>?>(null);
+  final ValueNotifier<bool> busy = ValueNotifier<bool>(false);
+  final ValueNotifier<String?> notice = ValueNotifier<String?>(null);
+
+  bool get isAvailable => false;
+
+  Future<void> createRoom() async => throw _unsupported();
+  Future<void> joinRoom(String rawCode) async => throw _unsupported();
+  Future<void> leaveRoom() async {}
+
+  Future<void> hostPlay() async {}
+  Future<void> hostPause() async {}
+  Future<void> hostSeek(Duration position) async {}
+  Future<void> hostNext() async {}
+
+  AccountException _unsupported() => AccountException(
+    tt('Dengar bareng hanya tersedia di Android', 'Listen together is only available on Android'),
+  );
+}

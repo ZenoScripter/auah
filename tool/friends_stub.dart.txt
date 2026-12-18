@@ -1,0 +1,84 @@
+/*
+ *     Copyright (C) 2026 Valeri Gokadze
+ *
+ *     Musify is free software: you can redistribute it and/or modify
+ *     it under the terms of the GNU General Public License as published by
+ *     the Free Software Foundation, either version 3 of the License, or
+ *     (at your option) any later version.
+ *
+ *     Musify is distributed in the hope that it will be useful,
+ *     but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *     MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *     GNU General Public License for more details.
+ *
+ *     You should have received a copy of the GNU General Public License
+ *     along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ *
+ *
+ *     For more information about Musify, including how to contribute,
+ *     please visit: https://github.com/gokadzev/Musify
+ */
+
+// Desktop (Windows/Linux) version of friends_service.dart: same public API,
+// no Firebase. The desktop CI workflow copies this over lib/services/friends_service.dart.
+
+import 'package:musify/services/account_service.dart';
+import 'package:musify/utilities/skyfy_text.dart';
+import 'package:material_ui/material_ui.dart';
+
+class FriendEntry {
+  const FriendEntry({required this.uid, required this.username, required this.name});
+
+  final String uid;
+  final String username;
+  final String name;
+}
+
+class FriendRequestEntry {
+  const FriendRequestEntry({
+    required this.uid,
+    required this.username,
+    required this.name,
+    required this.incoming,
+  });
+
+  final String uid;
+  final String username;
+  final String name;
+  final bool incoming;
+}
+
+class PublicProfile {
+  const PublicProfile({required this.uid, required this.username, required this.name, required this.bio});
+
+  final String uid;
+  final String username;
+  final String name;
+  final String bio;
+}
+
+class FriendsService {
+  FriendsService._();
+
+  static final FriendsService instance = FriendsService._();
+
+  final ValueNotifier<List<FriendEntry>> friends = ValueNotifier<List<FriendEntry>>(const []);
+  final ValueNotifier<List<FriendRequestEntry>> requests =
+      ValueNotifier<List<FriendRequestEntry>>(const []);
+
+  void start() {}
+  void stop() {}
+
+  AccountException _unsupported() => AccountException(
+    tt('Teman hanya tersedia di Android', 'Friends are only available on Android'),
+  );
+
+  Future<PublicProfile?> findByUsername(String input) async => throw _unsupported();
+  Future<void> sendRequest(PublicProfile target) async => throw _unsupported();
+  Future<void> accept(FriendRequestEntry request) async => throw _unsupported();
+  Future<void> dismissRequest(FriendRequestEntry request) async => throw _unsupported();
+  Future<void> removeFriend(String friendUid) async => throw _unsupported();
+  Future<void> block(String uid) async => throw _unsupported();
+  Future<void> unblock(String uid) async => throw _unsupported();
+  Future<Set<String>> blockedUids() async => throw _unsupported();
+}

@@ -1,0 +1,168 @@
+rules_version = '2';
+
+// Skyfy - Firestore security rules.
+// Paste in Firebase console > Firestore Database > Rules > Publish.
+// Every rule is explained in FIRESTORE-SECURITY.md.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    function validUsername(name) {
+      return name is string && name.matches('^[a-z0-9_]{3,20}$');
+    }
+
+    function validProfile(d) {
+      return d.keys().hasOnly(['username', 'displayName', 'bio', 'photo', 'createdAt', 'updatedAt'])
+        && validUsername(d.username)
+        && d.displayName is string
+        && d.displayName.size() >= 1
+        && d.displayName.size() <= 30
+        && d.bio is string
+        && d.bio.size() <= 160
+        && (!('photo' in d) || (d.photo is string && d.photo.size() <= 700000));
+    }
+
+    function validPrivate(d) {
+      return d.keys().hasOnly(['createdAt', 'updatedAt', 'privacy'])
+        && d.privacy.keys().hasOnly(['showActivity', 'showOnline'])
+        && d.privacy.showActivity is bool
+        && d.privacy.showOnline is bool;
+    }
+
+    // Public profile: any signed-in user can read it, only its owner writes it.
+    // It never contains the e-mail address.
+    match /profiles/{uid} {
+      allow read: if signedIn();
+
+      // Created together with the username reservation (same transaction).
+      allow create: if isOwner(uid)
+        && validProfile(request.resource.data)
+        && existsAfter(/databases/$(database)/documents/usernames/$(request.resource.data.username))
+        && getAfter(/databases/$(database)/documents/usernames/$(request.resource.data.username)).data.uid == uid;
+
+      // The username can never be changed.
+      allow update: if isOwner(uid)
+        && validProfile(request.resource.data)
+        && request.resource.data.username == resource.data.username;
+
+      allow delete: if false;
+    }
+
+    // Private data: only the owner can read or write it.
+    match /users/{uid} {
+      allow read: if isOwner(uid);
+      allow create: if isOwner(uid) && validPrivate(request.resource.data);
+      allow update: if isOwner(uid) && validPrivate(request.resource.data);
+      allow delete: if false;
+    }
+
+    // Username reservation: one document per username, created exactly once,
+    // and only together with the matching profile.
+    match /usernames/{name} {
+      allow get: if signedIn();
+      allow list: if false;
+
+      allow create: if signedIn()
+        && validUsername(name)
+        && request.resource.data.keys().hasOnly(['uid'])
+        && request.resource.data.uid == request.auth.uid
+        && getAfter(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.username == name;
+
+      allow update, delete: if false;
+    }
+
+    // Listen Together rooms. Only the host changes the room (song, queue, play
+    // state). Any signed-in user can read a room, which is how people join with
+    // the code. Members only write their own member document.
+    match /rooms/{code} {
+      allow read: if signedIn() && code.matches('^[A-Z0-9]{6}$');
+
+      allow create: if signedIn()
+        && code.matches('^[A-Z0-9]{6}$')
+        && request.resource.data.hostUid == request.auth.uid
+        && request.resource.data.open == true
+        && request.resource.data.hostName is string
+        && request.resource.data.hostName.size() <= 30
+        && request.resource.data.keys().hasOnly(['hostUid', 'hostName', 'open', 'createdAt', 'updatedAt', 'song', 'queue', 'queueIndex', 'playing', 'positionMs'])
+        && request.resource.data.queue.size() <= 30;
+
+      allow update: if signedIn()
+        && resource.data.hostUid == request.auth.uid
+        && request.resource.data.hostUid == resource.data.hostUid
+        && request.resource.data.queue.size() <= 30;
+
+      allow delete: if signedIn() && resource.data.hostUid == request.auth.uid;
+
+      match /members/{uid} {
+        allow read: if signedIn();
+        allow create, update: if signedIn()
+          && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['name', 'isHost', 'joinedAt'])
+          && request.resource.data.name is string
+          && request.resource.data.name.size() <= 30
+          && request.resource.data.isHost is bool
+          && (request.resource.data.isHost == false || get(/databases/$(database)/documents/rooms/$(code)).data.hostUid == uid);
+        allow delete: if signedIn() && request.auth.uid == uid;
+      }
+    }
+
+    // Friend requests: one document per direction (id = fromUid_toUid).
+    match /friendRequests/{reqId} {
+      allow read: if signedIn()
+        && (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid);
+
+      allow create: if signedIn()
+        && request.resource.data.fromUid == request.auth.uid
+        && request.resource.data.toUid is string
+        && request.resource.data.toUid != request.auth.uid
+        && reqId == request.resource.data.fromUid + '_' + request.resource.data.toUid
+        && request.resource.data.keys().hasOnly(['fromUid', 'toUid', 'fromName', 'fromUsername', 'toName', 'toUsername', 'createdAt'])
+        && request.resource.data.fromName is string && request.resource.data.fromName.size() <= 30
+        && request.resource.data.toName is string && request.resource.data.toName.size() <= 30
+        && !exists(/databases/$(database)/documents/friendRequests/$(request.resource.data.toUid)_$(request.auth.uid))
+        && !exists(/databases/$(database)/documents/friends/$(request.auth.uid)/list/$(request.resource.data.toUid))
+        && !exists(/databases/$(database)/documents/blocks/$(request.resource.data.toUid)/list/$(request.auth.uid));
+
+      // Only delete: accept is done in a batch that also creates the friends.
+      allow delete: if signedIn()
+        && (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid);
+      allow update: if false;
+    }
+
+    // Friends list. Each person owns their own copy. A copy can be created only
+    // by the receiver of a pending request from the other person, so nobody can
+    // make a friendship on their own.
+    match /friends/{owner}/list/{other} {
+      allow read: if signedIn() && (request.auth.uid == owner || request.auth.uid == other);
+
+      allow create: if signedIn()
+        && (request.auth.uid == owner || request.auth.uid == other)
+        && request.resource.data.keys().hasOnly(['username', 'name', 'since'])
+        && (
+          (exists(/databases/$(database)/documents/friendRequests/$(other)_$(owner))
+            && get(/databases/$(database)/documents/friendRequests/$(other)_$(owner)).data.toUid == request.auth.uid)
+          ||
+          (exists(/databases/$(database)/documents/friendRequests/$(owner)_$(other))
+            && get(/databases/$(database)/documents/friendRequests/$(owner)_$(other)).data.toUid == request.auth.uid)
+        );
+
+      allow update: if false;
+      // Either side can remove the friendship (removes its own copy; the
+      // other side removes the second copy).
+      allow delete: if signedIn() && (request.auth.uid == owner || request.auth.uid == other);
+    }
+
+    // Blocks: private, owner only. Blocking also removes friendships (batch).
+    match /blocks/{owner}/list/{blocked} {
+      allow read, write: if signedIn() && request.auth.uid == owner;
+    }
+  }
+}
+
