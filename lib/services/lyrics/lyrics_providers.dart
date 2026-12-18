@@ -133,7 +133,7 @@ class LyricsProviders {
       's': cleanTitle(t.title),
       'a': cleanArtist(t.artist),
       'd': '$seconds',
-      if (t.album != null && t.album!.isNotEmpty) 'al': t.album!,
+      if (t.album?.isNotEmpty ?? false) 'al': t.album!,
     });
     final data = _json(await get(uri));
     if (data is! Map) return null;
@@ -170,7 +170,7 @@ class LyricsProviders {
     final uri = Uri.https('lyricsplus.binimum.org', '/v2/lyrics/get', {
       'title': cleanTitle(t.title),
       'artist': cleanArtist(t.artist),
-      if (t.album != null && t.album!.isNotEmpty) 'album': t.album!,
+      if (t.album?.isNotEmpty ?? false) 'album': t.album!,
       if (t.duration != null && t.duration!.inSeconds > 0)
         'duration': '${t.duration!.inSeconds}',
     });
