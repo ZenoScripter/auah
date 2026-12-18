@@ -73,6 +73,22 @@ class FriendsService {
   final ValueNotifier<List<FriendRequestEntry>> requests =
       ValueNotifier<List<FriendRequestEntry>>(const []);
 
+  final Map<String, Future<String?>> _photoCache = {};
+
+  /// Profile photo (data URL) of a user, fetched once per session.
+  Future<String?> photoFor(String uid) {
+    if (uid.isEmpty) return Future<String?>.value();
+    return _photoCache.putIfAbsent(uid, () async {
+      try {
+        final doc = await _db.collection('profiles').doc(uid).get();
+        final photo = doc.data()?['photo'];
+        return photo is String && photo.isNotEmpty ? photo : null;
+      } catch (_) {
+        return null;
+      }
+    });
+  }
+
   StreamSubscription<dynamic>? _friendsSub;
   StreamSubscription<dynamic>? _incomingSub;
   StreamSubscription<dynamic>? _outgoingSub;
