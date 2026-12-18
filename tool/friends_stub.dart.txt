@@ -67,6 +67,8 @@ class FriendsService {
       ValueNotifier<List<FriendRequestEntry>>(const []);
 
   void start() {}
+
+  Future<String?> photoFor(String uid) async => null;
   void stop() {}
 
   AccountException _unsupported() => AccountException(
