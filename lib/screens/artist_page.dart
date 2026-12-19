@@ -35,16 +35,14 @@ import 'package:musify/services/settings_manager.dart';
 import 'package:musify/utilities/app_utils.dart';
 import 'package:musify/utilities/async_loader.dart';
 import 'package:musify/utilities/flutter_toast.dart';
+import 'package:musify/widgets/artist_hero_header.dart';
 import 'package:musify/widgets/artist_shelf.dart';
 import 'package:musify/widgets/mini_player_bottom_space.dart';
-import 'package:musify/widgets/playlist_hero_artwork.dart';
 import 'package:musify/widgets/playlist_page/add_to_playlist_button.dart';
 import 'package:musify/widgets/playlist_page/download_button.dart';
 import 'package:musify/widgets/playlist_page/empty_playlist_state.dart';
 import 'package:musify/widgets/playlist_page/like_button.dart';
 import 'package:musify/widgets/playlist_page/playlist_action_buttons.dart';
-import 'package:musify/widgets/playlist_page/playlist_header.dart';
-import 'package:musify/widgets/playlist_page/playlist_sliver_app_bar.dart';
 import 'package:musify/widgets/section_header.dart';
 import 'package:musify/widgets/song_bar.dart';
 import 'package:musify/widgets/spinner.dart';
@@ -216,12 +214,13 @@ class _ArtistPageState extends State<ArtistPage> {
           padding: commonSingleChildScrollViewPadding,
           child: CustomScrollView(
             slivers: [
-              PlaylistSliverAppBar(
-                title: _artistTitle,
-                artwork: PlaylistHeroArtwork(
-                  _artist!,
-                  cubeIcon: FluentIcons.person_24_filled,
-                ),
+              SliverAppBar(
+                pinned: true,
+                title: Text(_artistTitle),
+                centerTitle: true,
+                elevation: 0,
+                scrolledUnderElevation: 0,
+                backgroundColor: Theme.of(context).colorScheme.surface,
               ),
               SliverToBoxAdapter(child: _buildHeaderSection()),
               SliverToBoxAdapter(child: _buildTopSongsSection()),
@@ -308,15 +307,16 @@ class _ArtistPageState extends State<ArtistPage> {
   Widget _buildHeaderSection() {
     return Column(
       children: [
-        PlaylistHeader(
-          title: _artistTitle,
-          isArtist: true,
-          showTitle: false,
+        ArtistHeroHeader(
+          name: _artistTitle,
+          image: _artist!['image']?.toString(),
           monthlyListeners: _artist!['monthlyListeners']?.toString(),
           description: _artist!['description']?.toString(),
+          listenersLabel: context.l10n!.monthlyListeners,
+          artistLabel: context.l10n!.artist,
         ),
         _buildPlaybackButtons(),
-        const SizedBox(height: 12),
+        const SizedBox(height: 14),
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           spacing: 5,

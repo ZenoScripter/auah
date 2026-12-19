@@ -24,6 +24,8 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:musify/services/account_service.dart';
+import 'package:musify/services/chat_service.dart';
+import 'package:musify/services/friends_service.dart';
 import 'package:musify/services/listen_together_service.dart';
 import 'package:musify/utilities/flutter_toast.dart';
 import 'package:musify/utilities/skyfy_text.dart';
@@ -41,12 +43,16 @@ class ListenTogetherPage extends StatefulWidget {
 
 class _ListenTogetherPageState extends State<ListenTogetherPage> {
   final TextEditingController _code = TextEditingController();
+  final TextEditingController _song = TextEditingController();
+  final TextEditingController _chat = TextEditingController();
   String? _error;
 
   ListenTogetherService get _service => ListenTogetherService.instance;
 
   @override
   void dispose() {
+    _chat.dispose();
+    _song.dispose();
     _code.dispose();
     super.dispose();
   }
@@ -90,6 +96,49 @@ class _ListenTogetherPageState extends State<ListenTogetherPage> {
             },
           );
         },
+      ),
+    );
+  }
+
+  /// Sends an invite card to a friend's chat with this room's code.
+  Future<void> _invite() async {
+    final code = _service.code.value;
+    if (code == null) return;
+    final friends = FriendsService.instance.friends.value;
+    if (friends.isEmpty) {
+      showToast(context, tt('Belum ada teman untuk diundang', 'No friends to invite yet'));
+      return;
+    }
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            for (final f in friends)
+              ListTile(
+                title: Text(f.name.isEmpty ? '@${f.username}' : f.name),
+                subtitle: Text('@${f.username}'),
+                onTap: () async {
+                  Navigator.of(sheetContext).pop();
+                  try {
+                    await ChatService.instance.send(
+                      to: f.uid,
+                      toName: f.name,
+                      toUsername: f.username,
+                      text: tt('Ayo dengar bareng di ruangku!', 'Join my listening room!'),
+                      kind: 'room',
+                      roomCode: code,
+                    );
+                    if (mounted) showToast(context, tt('Undangan terkirim', 'Invite sent'));
+                  } catch (e) {
+                    if (mounted) showToast(context, describeAccountError(e));
+                  }
+                },
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -225,6 +274,165 @@ class _ListenTogetherPageState extends State<ListenTogetherPage> {
             ),
           ),
         ),
+        // Room chat: every member can read and write.
+        Text(
+          tt('Obrolan ruang', 'Room chat'),
+          style: TextStyle(color: colorScheme.onSurface, fontSize: 16, fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 8),
+        Container(
+          height: 260,
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: colorScheme.surfaceContainer,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: colorScheme.outlineVariant),
+          ),
+          child: ValueListenableBuilder<List<RoomChatMessage>>(
+            valueListenable: _service.roomChat,
+            builder: (context, messages, _) {
+              final me = AccountService.instance.uid;
+              if (messages.isEmpty) {
+                return Center(
+                  child: Text(
+                    tt('Belum ada pesan di ruang ini', 'No messages in this room yet'),
+                    style: TextStyle(color: colorScheme.onSurfaceVariant),
+                  ),
+                );
+              }
+              return ListView.builder(
+                reverse: true,
+                itemCount: messages.length,
+                itemBuilder: (context, i) {
+                  final m = messages[messages.length - 1 - i];
+                  final mine = m.fromUid == me;
+                  return Align(
+                    alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+                    child: Container(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      constraints: const BoxConstraints(maxWidth: 260),
+                      decoration: BoxDecoration(
+                        color: mine ? colorScheme.primary : colorScheme.surface,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (!mine)
+                            Text(
+                              m.fromName,
+                              style: TextStyle(
+                                color: colorScheme.primary,
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          Text(
+                            m.text,
+                            style: TextStyle(
+                              color: mine ? colorScheme.onPrimary : colorScheme.onSurface,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _chat,
+                maxLength: ListenTogetherService.roomChatMaxLength,
+                decoration: InputDecoration(
+                  hintText: tt('Tulis pesan untuk ruang', 'Write a message for the room'),
+                  counterText: '',
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            FilledButton(
+              onPressed: () => _run(() async {
+                await _service.sendRoomMessage(_chat.text);
+                _chat.clear();
+              }),
+              child: Text(tt('Kirim', 'Send')),
+            ),
+          ],
+        ),
+        const SizedBox(height: 20),
+        // Song requests: everybody asks, the host decides what plays.
+        Text(
+          tt('Request lagu', 'Song requests'),
+          style: TextStyle(color: colorScheme.onSurface, fontSize: 16, fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _song,
+                maxLength: 120,
+                decoration: InputDecoration(
+                  hintText: tt('Judul lagu', 'Song title'),
+                  counterText: '',
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            FilledButton(
+              onPressed: () => _run(() async {
+                await _service.requestSong(_song.text);
+                _song.clear();
+              }),
+              child: Text(tt('Kirim', 'Send')),
+            ),
+          ],
+        ),
+        ValueListenableBuilder<List<SongRequest>>(
+          valueListenable: _service.requests,
+          builder: (context, list, _) => Column(
+            children: [
+              for (final r in list)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(r.title),
+                  subtitle: Text(r.fromName),
+                  trailing: isHost
+                      ? Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              tooltip: tt('Putar', 'Play'),
+                              icon: const Icon(FluentIcons.play_24_filled, size: 20),
+                              onPressed: () => _run(() => _service.playRequest(r)),
+                            ),
+                            IconButton(
+                              tooltip: tt('Hapus', 'Dismiss'),
+                              icon: const Icon(FluentIcons.dismiss_24_regular, size: 20),
+                              onPressed: () => _run(() => _service.dismissRequest(r)),
+                            ),
+                          ],
+                        )
+                      : null,
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 20),
+        OutlinedButton(
+          style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50)),
+          onPressed: _invite,
+          child: Text(tt('Undang teman lewat chat', 'Invite friends by chat')),
+        ),
+        const SizedBox(height: 20),
         Text(
           tt('Anggota', 'Members'),
           style: TextStyle(color: colorScheme.onSurface, fontSize: 16, fontWeight: FontWeight.w700),
@@ -241,7 +449,15 @@ class _ListenTogetherPageState extends State<ListenTogetherPage> {
                   title: Text(m.name),
                   trailing: m.isHost
                       ? Text(tt('Host', 'Host'), style: TextStyle(color: colorScheme.primary))
-                      : null,
+                      : isHost
+                          ? IconButton(
+                              tooltip: tt('Keluarkan', 'Remove'),
+                              icon: const Icon(FluentIcons.dismiss_24_regular, size: 20),
+                              onPressed: () => _run(
+                                () => _service.kickMember(m.uid),
+                              ),
+                            )
+                          : null,
                 ),
             ],
           ),

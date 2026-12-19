@@ -334,11 +334,16 @@ class _AuthPageState extends State<AuthPage> {
         const SizedBox(height: 14),
         SizedBox(
           height: 54,
-          child: OutlinedButton(
+          child: OutlinedButton.icon(
             onPressed: _busy
                 ? null
                 : () => _run(AccountService.instance.signInWithGoogle),
-            child: Text(tt('Lanjut dengan Google', 'Continue with Google')),
+            icon: Image.asset(
+              'assets/images/google_logo.png',
+              width: 22,
+              height: 22,
+            ),
+            label: Text(tt('Lanjut dengan Google', 'Continue with Google')),
           ),
         ),
       ],

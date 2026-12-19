@@ -24,6 +24,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:musify/services/account_service.dart';
 import 'package:musify/services/profile_manager.dart';
+import 'package:musify/widgets/profile_stats_card.dart';
 import 'package:musify/utilities/platform_utils.dart';
 import 'package:musify/utilities/skyfy_text.dart';
 import 'package:musify/widgets/mini_player_bottom_space.dart';
@@ -107,7 +108,9 @@ class ProfilePage extends StatelessWidget {
                     );
                   },
                 ),
-                const SizedBox(height: 26),
+                const SizedBox(height: 22),
+                const ProfileStatsCard(),
+                const SizedBox(height: 22),
                 ValueListenableBuilder<bool>(
                   valueListenable: AccountService.instance.available,
                   builder: (context, available, _) {
@@ -145,6 +148,26 @@ class ProfilePage extends StatelessWidget {
                   subtitle: tt('Ubah nama dan foto', 'Change name and photo'),
                   onTap: () => context.push('/settings/edit-profile'),
                 ),
+                SkyfySectionLabel(tt('Sosial', 'Social')),
+                SkyfyMenuTile(
+                  icon: FluentIcons.person_24_filled,
+                  title: tt('Teman', 'Friends'),
+                  subtitle: tt('Cari, tambah, dan kelola teman', 'Find, add and manage friends'),
+                  onTap: () => context.push('/settings/friends'),
+                ),
+                SkyfyMenuTile(
+                  icon: FluentIcons.person_24_filled,
+                  title: tt('Obrolan', 'Chats'),
+                  subtitle: tt('Pesan dengan teman', 'Messages with friends'),
+                  onTap: () => context.push('/settings/chats'),
+                ),
+                SkyfyMenuTile(
+                  icon: FluentIcons.person_24_filled,
+                  title: tt('Dengar bareng', 'Listen together'),
+                  subtitle: tt('Buat atau ikut ruang dengar bareng', 'Create or join a listening room'),
+                  onTap: () => context.push('/settings/listen-together'),
+                ),
+                SkyfySectionLabel(tt('Pengaturan', 'Settings')),
                 SkyfyMenuTile(
                   icon: FluentIcons.color_24_regular,
                   title: 'Appearance',

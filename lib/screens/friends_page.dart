@@ -227,6 +227,7 @@ class _FriendsPageState extends State<FriendsPage> {
                     children: [
                       for (final f in list)
                         _Row(
+                          onTap: () => context.push('/settings/user/${f.uid}'),
                           leading: UserAvatar(uid: f.uid, name: f.name),
                           title: f.name.isEmpty ? '@${f.username}' : f.name,
                           subtitle: '@${f.username}',
@@ -276,17 +277,24 @@ class _Heading extends StatelessWidget {
 }
 
 class _Row extends StatelessWidget {
-  const _Row({required this.title, required this.subtitle, required this.trailing, this.leading});
+  const _Row({
+    required this.title,
+    required this.subtitle,
+    required this.trailing,
+    this.leading,
+    this.onTap,
+  });
 
   final String title;
   final String subtitle;
   final Widget trailing;
   final Widget? leading;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    return Container(
+    final row = Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
       decoration: BoxDecoration(
@@ -310,6 +318,12 @@ class _Row extends StatelessWidget {
         ],
       ),
     );
+    if (onTap == null) return row;
+    return InkWell(
+      borderRadius: BorderRadius.circular(16),
+      onTap: onTap,
+      child: row,
+    );
   }
 }
 
@@ -323,6 +337,7 @@ class _SearchResult extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _Row(
+      onTap: () => context.push('/settings/user/${profile.uid}'),
       leading: UserAvatar(uid: profile.uid, name: profile.name),
       title: profile.name.isEmpty ? '@${profile.username}' : profile.name,
       subtitle: profile.bio.isEmpty ? '@${profile.username}' : '@${profile.username} · ${profile.bio}',
