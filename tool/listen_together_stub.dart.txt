@@ -29,6 +29,23 @@ import 'package:musify/utilities/skyfy_text.dart';
 
 enum ListenTogetherRole { none, host, guest }
 
+class RoomChatMessage {
+  const RoomChatMessage({required this.fromUid, required this.fromName, required this.text});
+
+  final String fromUid;
+  final String fromName;
+  final String text;
+}
+
+class SongRequest {
+  const SongRequest({required this.id, required this.fromUid, required this.fromName, required this.title});
+
+  final String id;
+  final String fromUid;
+  final String fromName;
+  final String title;
+}
+
 class RoomMember {
   const RoomMember({required this.uid, required this.name, required this.isHost});
 
@@ -63,6 +80,15 @@ class ListenTogetherService {
   Future<void> hostPause() async {}
   Future<void> hostSeek(Duration position) async {}
   Future<void> hostNext() async {}
+  Future<void> kickMember(String uid) async {}
+  Future<void> requestSong(String title) async => throw _unsupported();
+  Future<void> playRequest(SongRequest request) async {}
+  Future<void> dismissRequest(SongRequest request) async {}
+
+  final ValueNotifier<List<SongRequest>> requests = ValueNotifier<List<SongRequest>>(const []);
+  static const int roomChatMaxLength = 300;
+  final ValueNotifier<List<RoomChatMessage>> roomChat = ValueNotifier<List<RoomChatMessage>>(const []);
+  Future<void> sendRoomMessage(String text) async => throw _unsupported();
 
   AccountException _unsupported() => AccountException(
     tt('Dengar bareng hanya tersedia di Android', 'Listen together is only available on Android'),

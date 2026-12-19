@@ -83,4 +83,9 @@ class FriendsService {
   Future<void> block(String uid) async => throw _unsupported();
   Future<void> unblock(String uid) async => throw _unsupported();
   Future<Set<String>> blockedUids() async => throw _unsupported();
+  Future<PublicProfile?> profileOf(String uid) async => throw _unsupported();
+  Future<bool> isFollowing(String uid) async => throw _unsupported();
+  Future<void> follow(String uid) async => throw _unsupported();
+  Future<void> unfollow(String uid) async => throw _unsupported();
+  Future<({int followers, int following})> followCounts(String uid) async => throw _unsupported();
 }

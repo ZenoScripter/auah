@@ -1,0 +1,75 @@
+// Desktop (Windows/Linux) version of chat_service.dart: same public API, no
+// Firebase. The desktop CI workflow copies this over lib/services/chat_service.dart.
+
+import 'package:material_ui/material_ui.dart';
+import 'package:musify/services/account_service.dart';
+import 'package:musify/utilities/skyfy_text.dart';
+
+class ChatThread {
+  const ChatThread({
+    required this.uid,
+    required this.name,
+    required this.username,
+    required this.lastText,
+    required this.lastKind,
+    required this.lastAt,
+    required this.unread,
+  });
+
+  final String uid;
+  final String name;
+  final String username;
+  final String lastText;
+  final String lastKind;
+  final DateTime? lastAt;
+  final int unread;
+}
+
+class ChatMessage {
+  const ChatMessage({
+    required this.id,
+    required this.fromUid,
+    required this.text,
+    required this.kind,
+    required this.roomCode,
+    required this.createdAt,
+  });
+
+  final String id;
+  final String fromUid;
+  final String text;
+  final String kind;
+  final String roomCode;
+  final DateTime? createdAt;
+}
+
+class ChatService {
+  ChatService._();
+
+  static final ChatService instance = ChatService._();
+
+  static const int maxLength = 500;
+
+  final ValueNotifier<List<ChatThread>> threads = ValueNotifier<List<ChatThread>>(const []);
+  final ValueNotifier<int> unreadTotal = ValueNotifier<int>(0);
+
+  void start() {}
+  void stop() {}
+
+  AccountException _unsupported() => AccountException(
+    tt('Obrolan hanya tersedia di Android', 'Chat is only available on Android'),
+  );
+
+  Stream<List<ChatMessage>> messages(String other) => throw _unsupported();
+
+  Future<void> send({
+    required String to,
+    required String toName,
+    required String toUsername,
+    required String text,
+    String kind = 'text',
+    String? roomCode,
+  }) async => throw _unsupported();
+
+  Future<void> markRead(String other) async {}
+}
