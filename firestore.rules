@@ -109,60 +109,153 @@ service cloud.firestore {
           && request.resource.data.name.size() <= 30
           && request.resource.data.isHost is bool
           && (request.resource.data.isHost == false || get(/databases/$(database)/documents/rooms/$(code)).data.hostUid == uid);
-        allow delete: if signedIn() && request.auth.uid == uid;
+        allow delete: if signedIn()
+          && (request.auth.uid == uid
+            || get(/databases/$(database)/documents/rooms/$(code)).data.hostUid == request.auth.uid);
       }
     }
 
     // Friend requests: one document per direction (id = fromUid_toUid).
-    match /friendRequests/{reqId} {
-      allow read: if signedIn()
-        && (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid);
+    // Friend requests live under the RECEIVER: friendRequests/{receiver}/from/{sender}.
+    // Paths use one variable per segment only (Firestore rules can not join strings in paths).
+    match /friendRequests/{receiver}/from/{sender} {
+      allow read: if signedIn() && (request.auth.uid == receiver || request.auth.uid == sender);
 
       allow create: if signedIn()
-        && request.resource.data.fromUid == request.auth.uid
-        && request.resource.data.toUid is string
-        && request.resource.data.toUid != request.auth.uid
-        && reqId == request.resource.data.fromUid + '_' + request.resource.data.toUid
+        && request.auth.uid == sender
+        && receiver != request.auth.uid
+        && request.resource.data.fromUid == sender
+        && request.resource.data.toUid == receiver
         && request.resource.data.keys().hasOnly(['fromUid', 'toUid', 'fromName', 'fromUsername', 'toName', 'toUsername', 'createdAt'])
         && request.resource.data.fromName is string && request.resource.data.fromName.size() <= 30
         && request.resource.data.toName is string && request.resource.data.toName.size() <= 30
-        && !exists(/databases/$(database)/documents/friendRequests/$(request.resource.data.toUid)_$(request.auth.uid))
-        && !exists(/databases/$(database)/documents/friends/$(request.auth.uid)/list/$(request.resource.data.toUid))
-        && !exists(/databases/$(database)/documents/blocks/$(request.resource.data.toUid)/list/$(request.auth.uid));
+        && !exists(/databases/$(database)/documents/friendRequests/$(sender)/from/$(receiver))
+        && !exists(/databases/$(database)/documents/friends/$(sender)/list/$(receiver))
+        && !exists(/databases/$(database)/documents/blocks/$(receiver)/list/$(sender));
 
-      // Only delete: accept is done in a batch that also creates the friends.
-      allow delete: if signedIn()
-        && (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid);
+      // Receiver rejects, or sender cancels.
+      allow delete: if signedIn() && (request.auth.uid == receiver || request.auth.uid == sender);
       allow update: if false;
     }
 
-    // Friends list. Each person owns their own copy. A copy can be created only
-    // by the receiver of a pending request from the other person, so nobody can
-    // make a friendship on their own.
+    // Sender's outgoing list (collection group query on "from").
+    match /{path=**}/from/{sender} {
+      allow read: if signedIn() && resource.data.fromUid == request.auth.uid;
+    }
+
+    // Friends list. Each person owns a copy. A copy can only be created by the
+    // receiver of a pending request from the other person (accept batch).
     match /friends/{owner}/list/{other} {
       allow read: if signedIn() && (request.auth.uid == owner || request.auth.uid == other);
 
       allow create: if signedIn()
-        && (request.auth.uid == owner || request.auth.uid == other)
         && request.resource.data.keys().hasOnly(['username', 'name', 'since'])
         && (
-          (exists(/databases/$(database)/documents/friendRequests/$(other)_$(owner))
-            && get(/databases/$(database)/documents/friendRequests/$(other)_$(owner)).data.toUid == request.auth.uid)
+          (request.auth.uid == owner
+            && exists(/databases/$(database)/documents/friendRequests/$(owner)/from/$(other)))
           ||
-          (exists(/databases/$(database)/documents/friendRequests/$(owner)_$(other))
-            && get(/databases/$(database)/documents/friendRequests/$(owner)_$(other)).data.toUid == request.auth.uid)
+          (request.auth.uid == other
+            && exists(/databases/$(database)/documents/friendRequests/$(other)/from/$(owner)))
         );
 
       allow update: if false;
-      // Either side can remove the friendship (removes its own copy; the
-      // other side removes the second copy).
       allow delete: if signedIn() && (request.auth.uid == owner || request.auth.uid == other);
     }
 
-    // Blocks: private, owner only. Blocking also removes friendships (batch).
+    // Follow graph (public to signed-in users). following/{me}/list/{x} is
+    // written by me; followers/{x}/list/{me} is written by me too (the follower).
+    match /following/{owner}/list/{target} {
+      allow read: if signedIn();
+      allow create: if request.auth.uid == owner
+        && target != owner
+        && request.resource.data.keys().hasOnly(['since']);
+      allow update: if false;
+      allow delete: if request.auth.uid == owner;
+    }
+
+    match /followers/{owner}/list/{follower} {
+      allow read: if signedIn();
+      allow create: if request.auth.uid == follower
+        && owner != follower
+        && request.resource.data.keys().hasOnly(['since']);
+      allow update: if false;
+      allow delete: if request.auth.uid == follower || request.auth.uid == owner;
+    }
+
     match /blocks/{owner}/list/{blocked} {
       allow read, write: if signedIn() && request.auth.uid == owner;
     }
+    // Private chat between friends: chats/{owner}/with/{other} (summary) and
+    // .../messages/{id}. Both sides hold a copy. Only friends can write.
+    match /chats/{owner}/with/{other} {
+      allow read: if signedIn() && (request.auth.uid == owner || request.auth.uid == other);
+
+      allow create: if signedIn()
+        && (request.auth.uid == owner || request.auth.uid == other)
+        && request.resource.data.keys().hasOnly(['lastText', 'lastKind', 'lastAt', 'unread', 'withName', 'withUsername'])
+        && exists(/databases/$(database)/documents/friends/$(owner)/list/$(other));
+
+      allow update: if signedIn()
+        && request.resource.data.keys().hasOnly(['lastText', 'lastKind', 'lastAt', 'unread', 'withName', 'withUsername'])
+        && (request.auth.uid == owner
+          || (request.auth.uid == other
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastText', 'lastKind', 'lastAt', 'unread', 'withName', 'withUsername'])));
+
+      allow delete: if false;
+
+      match /messages/{msgId} {
+        allow read: if signedIn() && (request.auth.uid == owner || request.auth.uid == other);
+
+        allow create: if signedIn()
+          && request.resource.data.fromUid == request.auth.uid
+          && (request.auth.uid == owner || request.auth.uid == other)
+          && request.resource.data.keys().hasOnly(['fromUid', 'text', 'kind', 'roomCode', 'createdAt'])
+          && request.resource.data.kind in ['text', 'room']
+          && request.resource.data.text is string
+          && request.resource.data.text.size() <= 500
+          && exists(/databases/$(database)/documents/friends/$(owner)/list/$(other));
+
+        allow update, delete: if false;
+      }
+    }
+
+    // Song requests from members of a Listen Together room.
+    match /roomRequests/{code}/items/{reqId} {
+      allow read: if signedIn();
+
+      allow create: if signedIn()
+        && request.resource.data.fromUid == request.auth.uid
+        && exists(/databases/$(database)/documents/rooms/$(code)/members/$(request.auth.uid))
+        && request.resource.data.keys().hasOnly(['fromUid', 'fromName', 'title', 'createdAt'])
+        && request.resource.data.title is string
+        && request.resource.data.title.size() >= 1
+        && request.resource.data.title.size() <= 120
+        && request.resource.data.fromName is string
+        && request.resource.data.fromName.size() <= 30;
+
+      allow update: if false;
+      allow delete: if signedIn()
+        && (resource.data.fromUid == request.auth.uid
+          || get(/databases/$(database)/documents/rooms/$(code)).data.hostUid == request.auth.uid);
+    }
+    // Room chat: visible and writable only to members of that room.
+    match /roomChat/{code}/items/{msgId} {
+      allow read: if signedIn()
+        && exists(/databases/$(database)/documents/rooms/$(code)/members/$(request.auth.uid));
+
+      allow create: if signedIn()
+        && request.resource.data.fromUid == request.auth.uid
+        && exists(/databases/$(database)/documents/rooms/$(code)/members/$(request.auth.uid))
+        && request.resource.data.keys().hasOnly(['fromUid', 'fromName', 'text', 'createdAt'])
+        && request.resource.data.text is string
+        && request.resource.data.text.size() >= 1
+        && request.resource.data.text.size() <= 300
+        && request.resource.data.fromName is string
+        && request.resource.data.fromName.size() <= 30;
+
+      allow update, delete: if false;
+    }
+
   }
 }
 
