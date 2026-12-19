@@ -29,6 +29,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:musify/main.dart' show audioHandler, logger;
 import 'package:musify/services/account_service.dart';
 import 'package:musify/services/listen_together_sync.dart';
+import 'package:musify/services/common_services.dart';
 import 'package:musify/services/profile_manager.dart';
 import 'package:musify/utilities/skyfy_text.dart';
 import 'package:rxdart/rxdart.dart';
@@ -46,6 +47,23 @@ class RoomMember {
 /// Listen Together: the host plays, every member hears the same song at the
 /// same position. Only song information travels, never audio; each member
 /// plays the song from their own source.
+class RoomChatMessage {
+  const RoomChatMessage({required this.fromUid, required this.fromName, required this.text});
+
+  final String fromUid;
+  final String fromName;
+  final String text;
+}
+
+class SongRequest {
+  const SongRequest({required this.id, required this.fromUid, required this.fromName, required this.title});
+
+  final String id;
+  final String fromUid;
+  final String fromName;
+  final String title;
+}
+
 class ListenTogetherService {
   ListenTogetherService._();
 
@@ -60,6 +78,12 @@ class ListenTogetherService {
   final ValueNotifier<Map<String, dynamic>?> roomSong =
       ValueNotifier<Map<String, dynamic>?>(null);
   final ValueNotifier<bool> busy = ValueNotifier<bool>(false);
+  final ValueNotifier<List<SongRequest>> requests = ValueNotifier<List<SongRequest>>(const []);
+  StreamSubscription<dynamic>? _requestsSub;
+  StreamSubscription<dynamic>? _chatSub;
+  final ValueNotifier<List<RoomChatMessage>> roomChat =
+      ValueNotifier<List<RoomChatMessage>>(const []);
+  static const int roomChatMaxLength = 300;
 
   /// Something to tell the user, e.g. "the host closed the room".
   final ValueNotifier<String?> notice = ValueNotifier<String?>(null);
@@ -152,6 +176,17 @@ class ListenTogetherService {
     } finally {
       busy.value = false;
     }
+  }
+
+  /// Host only: removes a member from the room. The member is told and leaves.
+  Future<void> kickMember(String uid) async {
+    if (role.value != ListenTogetherRole.host || code.value == null) return;
+    await FirebaseFirestore.instance
+        .collection('rooms')
+        .doc(code.value)
+        .collection('members')
+        .doc(uid)
+        .delete();
   }
 
   /// Leaves the room. The host closing the room removes it for everybody.
@@ -249,12 +284,123 @@ class ListenTogetherService {
             ),
         ]..sort((a, b) => a.isHost == b.isHost ? a.name.compareTo(b.name) : (a.isHost ? -1 : 1));
         members.value = list;
+
+        // A guest whose member document is gone was removed by the host.
+        final me = AccountService.instance.uid;
+        if (role.value == ListenTogetherRole.guest &&
+            me != null &&
+            !list.any((m) => m.uid == me)) {
+          notice.value = tt('Kamu dikeluarkan dari ruang', 'You were removed from the room');
+          unawaited(_stopListening().then((_) => _reset()));
+        }
       },
       onError: (Object e, StackTrace s) =>
           logger.log('Members listener error', error: e, stackTrace: s),
     );
 
+    _chatSub = FirebaseFirestore.instance
+        .collection('roomChat')
+        .doc(roomCode)
+        .collection('items')
+        .orderBy('createdAt')
+        .limitToLast(100)
+        .snapshots()
+        .listen(
+      (snap) {
+        roomChat.value = [
+          for (final d in snap.docs)
+            RoomChatMessage(
+              fromUid: (d.data()['fromUid'] ?? '').toString(),
+              fromName: (d.data()['fromName'] ?? '').toString(),
+              text: (d.data()['text'] ?? '').toString(),
+            ),
+        ];
+      },
+      onError: (Object e, StackTrace s) => logger.log('Room chat listener', error: e, stackTrace: s),
+    );
+
+    _requestsSub = FirebaseFirestore.instance
+        .collection('roomRequests')
+        .doc(roomCode)
+        .collection('items')
+        .orderBy('createdAt')
+        .snapshots()
+        .listen(
+      (snap) {
+        requests.value = [
+          for (final d in snap.docs)
+            SongRequest(
+              id: d.id,
+              fromUid: (d.data()['fromUid'] ?? '').toString(),
+              fromName: (d.data()['fromName'] ?? '').toString(),
+              title: (d.data()['title'] ?? '').toString(),
+            ),
+        ];
+      },
+      onError: (Object e, StackTrace s) => logger.log('Requests listener', error: e, stackTrace: s),
+    );
+
     if (host) _startPublishing(ref);
+  }
+
+  /// Any member sends a message to the room chat.
+  Future<void> sendRoomMessage(String text) async {
+    final uid = AccountService.instance.uid;
+    final body = text.trim();
+    if (uid == null || code.value == null || body.isEmpty) return;
+    if (body.length > roomChatMaxLength) {
+      throw AccountException(tt('Pesan terlalu panjang', 'The message is too long'));
+    }
+    await FirebaseFirestore.instance
+        .collection('roomChat')
+        .doc(code.value)
+        .collection('items')
+        .add({
+      'fromUid': uid,
+      'fromName': _myName,
+      'text': body,
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  /// Any member asks the host to play a song (title or artist and title).
+  Future<void> requestSong(String title) async {
+    final uid = AccountService.instance.uid;
+    final text = title.trim();
+    if (uid == null || code.value == null) return;
+    if (text.isEmpty || text.length > 120) {
+      throw AccountException(tt('Tulis judul lagu (maks. 120 karakter)', 'Write a song title (max 120 characters)'));
+    }
+    await FirebaseFirestore.instance
+        .collection('roomRequests')
+        .doc(code.value)
+        .collection('items')
+        .add({
+      'fromUid': uid,
+      'fromName': _myName,
+      'title': text,
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  /// Host only: plays the first search result of a request, then clears it.
+  Future<void> playRequest(SongRequest request) async {
+    if (role.value != ListenTogetherRole.host || code.value == null) return;
+    final results = await fetchSongsList(request.title);
+    if (results.isNotEmpty && results.first is Map) {
+      await audioHandler.playSong(Map<String, dynamic>.from(results.first as Map));
+    }
+    await dismissRequest(request);
+  }
+
+  Future<void> dismissRequest(SongRequest request) async {
+    if (code.value == null) return;
+    await FirebaseFirestore.instance
+        .collection('roomRequests')
+        .doc(code.value)
+        .collection('items')
+        .doc(request.id)
+        .delete();
   }
 
   void _onRoomSnapshot(bool exists, Map<String, dynamic>? data) {
@@ -392,6 +538,10 @@ class ListenTogetherService {
     await _hostSub?.cancel();
     await _membersSub?.cancel();
     await _roomSub?.cancel();
+    await _requestsSub?.cancel();
+    _requestsSub = null;
+    await _chatSub?.cancel();
+    _chatSub = null;
     _hostSub = null;
     _membersSub = null;
     _roomSub = null;
@@ -401,6 +551,8 @@ class ListenTogetherService {
     role.value = ListenTogetherRole.none;
     code.value = null;
     members.value = const [];
+    requests.value = const [];
+    roomChat.value = const [];
     hostName.value = null;
     roomSong.value = null;
     _serverOffsetMs = 0;

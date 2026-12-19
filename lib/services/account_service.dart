@@ -29,6 +29,7 @@ import 'package:firebase_auth/firebase_auth.dart'
     show FirebaseAuth, FirebaseAuthException, GoogleAuthProvider, User;
 import 'package:firebase_core/firebase_core.dart'
     show Firebase, FirebaseException;
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:musify/main.dart' show logger;
 import 'package:musify/services/profile_manager.dart';
@@ -211,9 +212,42 @@ class AccountService {
     );
   }
 
+  /// Web client id of this Firebase project (client_type 3 in
+  /// google-services.json). Public configuration, not a secret.
+  static const String _googleServerClientId =
+      '39943970551-cv7n8vov87ihcnnf9emetk0kd0j934s2.apps.googleusercontent.com';
+
+  static bool _googleInitialized = false;
+
+  /// Native Google sign-in: the account picker of the phone, then the ID token
+  /// is exchanged with Firebase. (The old browser-based provider flow failed on
+  /// many phones with "unknown".)
   Future<void> signInWithGoogle() async {
     _ensureAvailable();
-    await FirebaseAuth.instance.signInWithProvider(GoogleAuthProvider());
+    final google = GoogleSignIn.instance;
+    if (!_googleInitialized) {
+      await google.initialize(serverClientId: _googleServerClientId);
+      _googleInitialized = true;
+    }
+
+    final GoogleSignInAccount account;
+    try {
+      account = await google.authenticate();
+    } catch (e) {
+      if (e.toString().toLowerCase().contains('cancel')) {
+        throw AccountException(tt('Login dibatalkan', 'Sign-in was cancelled'));
+      }
+      rethrow;
+    }
+
+    final idToken = account.authentication.idToken;
+    if (idToken == null || idToken.isEmpty) {
+      throw AccountException(
+        tt('Google tidak mengembalikan token login', 'Google did not return a sign-in token'),
+      );
+    }
+    final credential = GoogleAuthProvider.credential(idToken: idToken);
+    await FirebaseAuth.instance.signInWithCredential(credential);
   }
 
   Future<void> sendPasswordReset(String email) async {

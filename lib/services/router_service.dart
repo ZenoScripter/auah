@@ -27,14 +27,17 @@ import 'package:musify/screens/about_page.dart';
 import 'package:musify/screens/artist_page.dart';
 import 'package:musify/screens/auth_page.dart';
 import 'package:musify/screens/bottom_navigation_page.dart';
+import 'package:musify/screens/chat_page.dart';
 import 'package:musify/screens/complete_profile_page.dart';
 import 'package:musify/screens/edit_profile_page.dart';
 import 'package:musify/screens/equalizer_page.dart';
 import 'package:musify/screens/friends_page.dart';
+import 'package:musify/screens/public_profile_page.dart';
 import 'package:musify/screens/home_page.dart';
 import 'package:musify/screens/import_spotify_playlist_page.dart';
 import 'package:musify/screens/library_page.dart';
 import 'package:musify/screens/listen_together_page.dart';
+import 'package:musify/screens/night_clock_page.dart';
 import 'package:musify/screens/lyrics_sources_page.dart';
 import 'package:musify/screens/onboarding_page.dart';
 import 'package:musify/screens/playlist_folder_page.dart';
@@ -305,6 +308,39 @@ class NavigationManager {
                 path: 'hub',
                 pageBuilder: (context, state) =>
                     _pushPage(child: const SettingsHubPage(), state: state),
+              ),
+              GoRoute(
+                path: 'ambient',
+                pageBuilder: (context, state) => _pushPage(
+                  child: const NightClockPage(ambient: true),
+                  state: state,
+                ),
+              ),
+              GoRoute(
+                path: 'night',
+                pageBuilder: (context, state) => _pushPage(
+                  child: const NightClockPage(ambient: false),
+                  state: state,
+                ),
+              ),
+              GoRoute(
+                path: 'chats',
+                pageBuilder: (context, state) =>
+                    _pushPage(child: const ChatListPage(), state: state),
+              ),
+              GoRoute(
+                path: 'chat/:uid',
+                pageBuilder: (context, state) => _pushPage(
+                  child: ChatPage(uid: state.pathParameters['uid'] ?? ''),
+                  state: state,
+                ),
+              ),
+              GoRoute(
+                path: 'user/:uid',
+                pageBuilder: (context, state) => _pushPage(
+                  child: PublicProfilePage(uid: state.pathParameters['uid'] ?? ''),
+                  state: state,
+                ),
               ),
               GoRoute(
                 path: 'friends',

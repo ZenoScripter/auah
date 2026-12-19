@@ -330,6 +330,42 @@ class FriendsService {
     await batch.commit();
   }
 
+  /// Public profile of any user (for the profile page).
+  Future<PublicProfile?> profileOf(String uid) async {
+    _me();
+    return _profile(uid);
+  }
+
+  Future<bool> isFollowing(String uid) async {
+    final me = _me();
+    return (await _db.collection('following').doc(me).collection('list').doc(uid).get()).exists;
+  }
+
+  Future<void> follow(String uid) async {
+    final me = _me();
+    if (uid == me) throw AccountException(tt('Kamu tidak bisa mengikuti dirimu sendiri', 'You cannot follow yourself'));
+    final batch = _db.batch()
+      ..set(_db.collection('following').doc(me).collection('list').doc(uid), {'since': FieldValue.serverTimestamp()})
+      ..set(_db.collection('followers').doc(uid).collection('list').doc(me), {'since': FieldValue.serverTimestamp()});
+    await batch.commit();
+  }
+
+  Future<void> unfollow(String uid) async {
+    final me = _me();
+    final batch = _db.batch()
+      ..delete(_db.collection('following').doc(me).collection('list').doc(uid))
+      ..delete(_db.collection('followers').doc(uid).collection('list').doc(me));
+    await batch.commit();
+  }
+
+  /// Number of followers and following of a user.
+  Future<({int followers, int following})> followCounts(String uid) async {
+    _me();
+    final followers = await _db.collection('followers').doc(uid).collection('list').count().get();
+    final following = await _db.collection('following').doc(uid).collection('list').count().get();
+    return (followers: followers.count ?? 0, following: following.count ?? 0);
+  }
+
   Future<void> unblock(String uid) async {
     final me = _me();
     await _db.collection('blocks').doc(me).collection('list').doc(uid).delete();
