@@ -44,10 +44,11 @@ jobs:
       - name: Use account stub on desktop
         shell: bash
         run: |
-          sed -i '/^  firebase_auth:/d;/^  firebase_core:/d;/^  cloud_firestore:/d' pubspec.yaml
+          sed -i '/^  firebase_auth:/d;/^  firebase_core:/d;/^  cloud_firestore:/d;/^  google_sign_in:/d' pubspec.yaml
           cp tool/account_service_stub.dart.txt lib/services/account_service.dart
           cp tool/listen_together_stub.dart.txt lib/services/listen_together_service.dart
           cp tool/friends_stub.dart.txt lib/services/friends_service.dart
+          cp tool/chat_service_stub.dart.txt lib/services/chat_service.dart
       - run: flutter pub get
       # Warnings and errors still fail the build; info-level style hints do not.
       - run: flutter analyze . --no-fatal-infos
