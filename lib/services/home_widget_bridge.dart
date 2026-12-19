@@ -31,15 +31,16 @@ class HomeWidgetBridge {
 
   static const MethodChannel _channel = MethodChannel('skyfy/widget');
   static bool _started = false;
-  static StreamSubscription<dynamic>? _a;
-  static StreamSubscription<dynamic>? _b;
 
   static void start() {
     if (_started) return;
     _started = true;
-    _a = audioHandler.mediaItem.listen((_) => _push());
-    _b = audioHandler.playbackState.listen((_) => _push());
-    _push();
+    // Lives for the whole app session, so the subscriptions are never cancelled.
+    // ignore: cancel_subscriptions
+    audioHandler.mediaItem.listen((_) => _push());
+    // ignore: cancel_subscriptions
+    audioHandler.playbackState.listen((_) => _push());
+    unawaited(_push());
   }
 
   static Future<void> _push() async {

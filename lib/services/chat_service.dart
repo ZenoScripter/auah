@@ -21,7 +21,7 @@
 
 import 'dart:async';
 
-import 'package:cloud_firestore/cloud_firestore.dart' show FieldValue, FirebaseFirestore;
+import 'package:cloud_firestore/cloud_firestore.dart' show FieldValue, FirebaseFirestore, SetOptions;
 import 'package:material_ui/material_ui.dart';
 import 'package:musify/main.dart' show logger;
 import 'package:musify/services/account_service.dart';
