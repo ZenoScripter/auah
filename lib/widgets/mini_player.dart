@@ -28,6 +28,7 @@ import 'package:musify/main.dart';
 import 'package:musify/models/full_player_state.dart';
 import 'package:musify/models/position_data.dart';
 import 'package:musify/screens/now_playing_page.dart';
+import 'package:musify/widgets/glass.dart';
 import 'package:musify/widgets/marquee.dart';
 import 'package:musify/widgets/song_artwork.dart';
 import 'package:rxdart/rxdart.dart';
@@ -185,10 +186,14 @@ class _MiniPlayerBodyState extends State<_MiniPlayerBody>
             onTapCancel: () => _animationController.reverse(),
             onVerticalDragUpdate: _handleVerticalDrag,
             onTap: _navigateToNowPlaying,
-            child: Container(
+            child: GlassSurface(
+              borderRadius: BorderRadius.circular(MiniPlayer._borderRadius),
+              child: Container(
               height: MiniPlayer.playerHeight,
               decoration: BoxDecoration(
-                color: colorScheme.surfaceContainerHigh,
+                color: liquidGlassEnabled.value
+                    ? colorScheme.surfaceContainerHigh.withValues(alpha: 0.55)
+                    : colorScheme.surfaceContainerHigh,
                 borderRadius: BorderRadius.circular(MiniPlayer._borderRadius),
                 boxShadow: [
                   BoxShadow(
@@ -240,6 +245,7 @@ class _MiniPlayerBodyState extends State<_MiniPlayerBody>
                   ),
                 ),
               ),
+            ),
             ),
           ),
         );
