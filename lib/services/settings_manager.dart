@@ -59,6 +59,21 @@ final mixOtherArtists = ValueNotifier<bool>(
   Hive.box('settings').get('mixOtherArtists', defaultValue: true),
 );
 
+/// Open the ambient clock automatically when the phone starts charging.
+final ambientAutoCharging = ValueNotifier<bool>(
+  Hive.box('settings').get('ambientAutoCharging', defaultValue: false) as bool,
+);
+
+/// Blurred album cover behind the player ("Teh Hijau" look).
+final playerBlurBackdrop = ValueNotifier<bool>(
+  Hive.box('settings').get('playerBlurBackdrop', defaultValue: true) as bool,
+);
+
+/// Liquid glass look for the navigation bar.
+final liquidGlassEnabled = ValueNotifier<bool>(
+  Hive.box('settings').get('liquidGlassEnabled', defaultValue: false) as bool,
+);
+
 final useSystemColor = ValueNotifier<bool>(
   Hive.box('settings').get('useSystemColor', defaultValue: false),
 );
