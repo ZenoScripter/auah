@@ -25,6 +25,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:musify/services/chat_service.dart';
 import 'package:musify/services/data_manager.dart';
 import 'package:musify/services/lyrics/lyrics_source_settings.dart';
+import 'package:musify/services/settings_manager.dart';
 import 'package:musify/utilities/platform_utils.dart';
 import 'package:musify/utilities/skyfy_text.dart';
 import 'package:musify/widgets/mini_player_bottom_space.dart';
