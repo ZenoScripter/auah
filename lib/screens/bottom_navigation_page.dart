@@ -26,9 +26,12 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:musify/constants/app_constants.dart';
 import 'package:musify/main.dart';
+import 'package:musify/services/ambient_auto_service.dart';
+import 'package:musify/services/home_widget_bridge.dart';
 import 'package:musify/services/settings_manager.dart';
 import 'package:musify/utilities/flutter_bottom_sheet.dart'
     show closeCurrentBottomSheet;
+import 'package:musify/widgets/glass.dart';
 import 'package:musify/widgets/mini_player.dart';
 
 class BottomNavigationPage extends StatefulWidget {
@@ -41,6 +44,13 @@ class BottomNavigationPage extends StatefulWidget {
 }
 
 class _BottomNavigationPageState extends State<BottomNavigationPage> {
+  @override
+  void initState() {
+    super.initState();
+    HomeWidgetBridge.start();
+    AmbientAutoService.start();
+  }
+
   late final _miniPlayerVisibilityStream = audioHandler.mediaItem
       .map((mediaItem) => mediaItem != null)
       .distinct();
@@ -140,7 +150,8 @@ class _BottomNavigationPageState extends State<BottomNavigationPage> {
                   ),
                 ),
                 bottomNavigationBar: !isLargeScreen
-                    ? DecoratedBox(
+                    ? GlassBar(
+                        child: DecoratedBox(
                         decoration: BoxDecoration(
                           border: Border(
                             top: BorderSide(
@@ -164,6 +175,8 @@ class _BottomNavigationPageState extends State<BottomNavigationPage> {
                               )
                               .toList(),
                         ),
+                      )
+                    
                       )
                     : null,
               );

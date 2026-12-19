@@ -154,6 +154,42 @@ class _ThemePageState extends State<ThemePage> {
                 );
               }).toList(),
             ),
+            SkyfyMenuTile(
+              icon: FluentIcons.color_24_regular,
+              title: tt('Liquid glass', 'Liquid glass'),
+              subtitle: tt(
+                'Bar navigasi transparan dan buram, seperti kaca cair',
+                'Translucent, blurred navigation bar, like liquid glass',
+              ),
+              trailing: ValueListenableBuilder<bool>(
+                valueListenable: liquidGlassEnabled,
+                builder: (context, on, _) => Switch(
+                  value: on,
+                  onChanged: (value) {
+                    addOrUpdateData<bool>('settings', 'liquidGlassEnabled', value);
+                    liquidGlassEnabled.value = value;
+                  },
+                ),
+              ),
+            ),
+            SkyfyMenuTile(
+              icon: FluentIcons.color_24_regular,
+              title: tt('Pemutar sampul blur', 'Blurred cover player'),
+              subtitle: tt(
+                'Sampul lagu diburamkan jadi latar pemutar',
+                'The song cover, blurred, becomes the player background',
+              ),
+              trailing: ValueListenableBuilder<bool>(
+                valueListenable: playerBlurBackdrop,
+                builder: (context, on, _) => Switch(
+                  value: on,
+                  onChanged: (value) {
+                    addOrUpdateData<bool>('settings', 'playerBlurBackdrop', value);
+                    playerBlurBackdrop.value = value;
+                  },
+                ),
+              ),
+            ),
             SkyfySectionLabel(tt('Latar Belakang', 'Background')),
             ValueListenableBuilder<bool>(
               valueListenable: fullBackground,

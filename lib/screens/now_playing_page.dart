@@ -23,6 +23,7 @@ import 'package:audio_service/audio_service.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:musify/main.dart';
+import 'package:musify/widgets/player_blur_backdrop.dart';
 import 'package:musify/widgets/flip_card.dart';
 import 'package:musify/widgets/now_playing/bottom_actions_row.dart';
 import 'package:musify/widgets/now_playing/now_playing_artwork.dart';
@@ -59,6 +60,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
       body: Stack(
         fit: StackFit.expand,
         children: [
+          const Positioned.fill(child: PlayerBlurBackdrop()),
           const Positioned(
             left: 0,
             right: 0,

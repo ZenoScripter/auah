@@ -22,6 +22,8 @@
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:musify/services/chat_service.dart';
+import 'package:musify/services/data_manager.dart';
 import 'package:musify/services/lyrics/lyrics_source_settings.dart';
 import 'package:musify/utilities/platform_utils.dart';
 import 'package:musify/utilities/skyfy_text.dart';
@@ -73,6 +75,17 @@ class SettingsHubPage extends StatelessWidget {
               ),
               onTap: () => context.push('/settings/equalizer'),
             ),
+          ValueListenableBuilder<int>(
+            valueListenable: ChatService.instance.unreadTotal,
+            builder: (context, unread, _) => SkyfyMenuTile(
+              icon: FluentIcons.person_24_filled,
+              title: tt('Obrolan', 'Chats'),
+              subtitle: unread > 0
+                  ? tt('$unread pesan belum dibaca', '$unread unread messages')
+                  : tt('Pesan dengan teman', 'Messages with friends'),
+              onTap: () => context.push('/settings/chats'),
+            ),
+          ),
           SkyfyMenuTile(
             icon: FluentIcons.person_24_filled,
             title: tt('Teman', 'Friends'),
@@ -87,6 +100,42 @@ class SettingsHubPage extends StatelessWidget {
               'Create or join a listening room',
             ),
             onTap: () => context.push('/settings/listen-together'),
+          ),
+          SkyfyMenuTile(
+            icon: FluentIcons.info_20_regular,
+            title: tt('Mode ambient', 'Ambient mode'),
+            subtitle: tt(
+              'Jam besar dan lagu sekarang, untuk HP yang sedang dicas',
+              'Big clock and the song now, for a phone on a charger',
+            ),
+            onTap: () => context.push('/settings/ambient'),
+          ),
+          SkyfyMenuTile(
+            icon: FluentIcons.info_20_regular,
+            title: tt('Ambient saat dicas', 'Ambient while charging'),
+            subtitle: tt(
+              'Buka mode ambient otomatis saat HP mulai dicas',
+              'Open ambient mode automatically when the phone starts charging',
+            ),
+            trailing: ValueListenableBuilder<bool>(
+              valueListenable: ambientAutoCharging,
+              builder: (context, on, _) => Switch(
+                value: on,
+                onChanged: (value) {
+                  addOrUpdateData<bool>('settings', 'ambientAutoCharging', value);
+                  ambientAutoCharging.value = value;
+                },
+              ),
+            ),
+          ),
+          SkyfyMenuTile(
+            icon: FluentIcons.info_20_regular,
+            title: tt('Layar malam', 'Night screen'),
+            subtitle: tt(
+              'Jam redup untuk menemani tidur',
+              'A dim clock to keep you company while you sleep',
+            ),
+            onTap: () => context.push('/settings/night'),
           ),
           SkyfyMenuTile(
             icon: FluentIcons.settings_24_regular,
