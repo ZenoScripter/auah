@@ -43,6 +43,7 @@ class SyncedLyricsView extends StatefulWidget {
     this.textColor,
     this.leftAlign = false,
     this.songId,
+    this.topInset = 0,
   });
 
   final Lyrics lyrics;
@@ -58,6 +59,9 @@ class SyncedLyricsView extends StatefulWidget {
 
   /// Used to remember the offset correction of each song.
   final String? songId;
+
+  /// Space kept free above the first line (e.g. for a button).
+  final double topInset;
 
   @override
   State<SyncedLyricsView> createState() => _SyncedLyricsViewState();
@@ -309,7 +313,7 @@ class _SyncedLyricsViewState extends State<SyncedLyricsView>
                 return SingleChildScrollView(
                   padding: EdgeInsets.fromLTRB(
                     20,
-                    edgePadding,
+                    edgePadding + (widget.topInset),
                     20,
                     edgePadding,
                   ),

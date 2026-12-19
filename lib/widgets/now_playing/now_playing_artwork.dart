@@ -352,9 +352,10 @@ class _LyricsViewState extends State<_LyricsView> {
               return SyncedLyricsView(
                 lyrics: lyrics,
                 songId: widget.metadata.id,
-                fontSize: widget.fullscreen ? 28 : 20,
+                fontSize: widget.fullscreen ? 21 : 17,
                 textColor: textColor,
                 leftAlign: widget.fullscreen,
+                topInset: 44,
               );
             }
 
